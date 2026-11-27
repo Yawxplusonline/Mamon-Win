@@ -7984,9 +7984,9 @@
         else if (r === "/best-tips") state.tipsSubView = "best";
         const tv = state.tipsSubView || "best";
         const bodyHtml = tv === "safe" ? renderSafeTipsView() : renderBestTipsView();
-        const analysedCount = window.__analysed || 15;
+        const analysedCount = window.__analysed || 5;
         main.innerHTML = `
-          <div class="section-head">Top ${Math.min(15, analysedCount)} of ${analysedCount} analysed</div>
+          <div class="section-head">Top ${Math.min(5, analysedCount)} of ${analysedCount} analysed</div>
           <div class="sub-toggle">
             <button type="button" class="${tv === "best" ? "active" : ""}" onclick="window.__setTipsSubView('best')">🔥 Best</button>
             <button type="button" class="${tv === "safe" ? "active" : ""}" onclick="window.__setTipsSubView('safe')">🛡️ Safe</button>

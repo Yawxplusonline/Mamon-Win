@@ -443,7 +443,7 @@ const server = http.createServer(async (req, res) => {
           return;
         }
 
-        const DAILY_LIMIT = 15;
+        const DAILY_LIMIT = 5;
         const MAX_PER_LEAGUE = 3;
         const VIRTUAL = /esportsbattle|fast\s*lane/i;
         const dayKey = (d = new Date()) => d.toISOString().slice(0, 10);

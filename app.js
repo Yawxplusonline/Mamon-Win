@@ -7874,6 +7874,40 @@
     `;
   }
 
+  function isWinningLeagueMatch(m) {
+    const lg = getLeagueInfo(m);
+    const full = `${lg.country || ""} ${lg.name || ""} ${m.leagueName || ""}`.toLowerCase();
+    return (
+      (full.includes("england") && full.includes("league one")) ||
+      (full.includes("denmark") && full.includes("first division")) ||
+      (full.includes("iran") && full.includes("persian gulf")) ||
+      full.includes("afc champions league two") ||
+      (full.includes("argentina") && (full.includes("primera lpf") || full.includes("liga profesional")))
+    );
+  }
+
+  function renderWinningLeagueView() {
+    const pool = deduplicateMatches([
+      ...getAllTodayGamesPool(),
+      ...liveMatches.filter((m) => !isNcaaOrWomenMatch(m) && isMatchTodayStrict(m))
+    ]).filter(isWinningLeagueMatch);
+
+    return `
+      <div class="hero-banner">
+        <div class="flex items-center gap-2 flex-wrap">
+          <span class="sure-pill-tag" style="background:#059669;color:#fff;">🏆 WINNING LEAGUE · 100% HISTORICAL WIN RATE LEAGUES</span>
+          <span class="sure-pill-tag">${pool.length} MATCHES TODAY</span>
+        </div>
+        <h1 class="mt-2">Winning League (${escapeHtml(getTodayIso())})</h1>
+        <p>Matches from your top 100%-win-rate leagues: <strong>England League One</strong>, <strong>Denmark First Division</strong>, <strong>Iran Persian Gulf Pro League</strong>, <strong>AFC Champions League Two</strong>, and <strong>Argentina Primera LPF / Liga Profesional</strong>.</p>
+      </div>
+      ${pool.length === 0
+        ? `<div class="empty-state"><h3>No matches scheduled today in these Winning Leagues</h3><p class="text-sm">Check back when fixtures from England League One, Denmark First Division, Iran Persian Gulf Pro League, AFC Champions League Two, or Argentina Primera LPF are on today's slate.</p></div>`
+        : renderCountryGroupedLeagues(pool, false)
+      }
+    `;
+  }
+
   function renderMainContent() {
     const main = document.getElementById("mainContent");
     if (!main) return;
@@ -7907,6 +7941,8 @@
         main.innerHTML = renderBestTipsView();
       } else if (r === "/safe-tips") {
         main.innerHTML = renderSafeTipsView();
+      } else if (r === "/winning-league") {
+        main.innerHTML = renderWinningLeagueView();
       } else if (r === "/archives" || r === "/archives/win" || r === "/archives/lose" || r === "/archives/all") {
         main.innerHTML = renderArchivesView();
       } else if (r === "/opta-intel" || r === "/opta" || r === "/footymetrics") {

@@ -7981,8 +7981,10 @@
   window.__setTipsSubView = (v) => { state.tipsSubView = v; renderMainContent(); };
   window.__setHistorySubView = (v) => { state.historySubView = v; renderMainContent(); };
 
-  if (r === "/" || r === "" || r === "/handicap" || r === "/handicap-tips" || r === "/value-bets" || r === "/worst-teams" || r === "/worst-teams-today" || r === "/goals" || r === "/shots" || r === "/throwins") {
+  if (r === "/" || r === "" || r === "/worst-teams" || r === "/worst-teams-today" || r === "/goals" || r === "/shots" || r === "/throwins") {
         main.innerHTML = renderHomeView();
+      } else if (r === "/handicap" || r === "/handicap-tips" || r === "/value-bets") {
+        main.innerHTML = renderHandicapValueBetsView();
       } else if (r === "/ou-props" || r === "/stat-props") {
         main.innerHTML = renderStatPropsView();
       } else if (r === "/sure-odds" || r === "/game-points") {

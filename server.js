@@ -379,6 +379,20 @@ const server = http.createServer(async (req, res) => {
       await handleHistoryProxy(req, res);
       return;
     }
+    if (reqUrl.pathname === "/api/archives") {
+      const filter = (reqUrl.searchParams.get("filter") || "all").toLowerCase();
+      const search = (reqUrl.searchParams.get("search") || "").trim().toLowerCase();
+      const data = handleHistoryProxy.getArchives();
+      let tips = data.all;
+      if (filter === "win") tips = data.wins;
+      else if (filter === "lose") tips = data.losses;
+      if (search) {
+        tips = tips.filter((t) => `${t.home || t.homeName || ""} ${t.away || t.awayName || ""} ${t.league || t.leagueName || ""} ${t.country || ""}`.toLowerCase().includes(search));
+      }
+      res.writeHead(200, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" });
+      res.end(JSON.stringify({ stats: data.stats, count: tips.length, filter, tips }));
+      return;
+    }
 
     let reqPath = decodeURIComponent(reqUrl.pathname);
     if (reqPath === "/") reqPath = "/index.html";

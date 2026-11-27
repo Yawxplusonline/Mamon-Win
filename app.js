@@ -7789,6 +7789,91 @@
     `;
   }
 
+  let archivesData = null;
+  let isLoadingArchives = false;
+
+  async function loadArchives(filter = "all", force = false) {
+    if (isLoadingArchives && !force) return;
+    isLoadingArchives = true;
+    try {
+      const res = await fetch(`/api/archives?filter=${encodeURIComponent(filter)}`, { cache: "no-store" });
+      if (res.ok) {
+        archivesData = await res.json();
+      }
+    } catch {
+      // ignore network error
+    } finally {
+      isLoadingArchives = false;
+      if (state.route === "/archives") renderMainContent();
+    }
+  }
+
+  function renderArchivesView() {
+    const filter = state.activeArchivesFilter || (window.location.hash.includes("win") ? "win" : window.location.hash.includes("lose") ? "lose" : "all");
+    if (!archivesData && !isLoadingArchives) {
+      loadArchives(filter, false);
+    }
+    const stats = archivesData?.stats || { total: 0, wins: 0, losses: 0, winRate: 0 };
+    const q = (state.archivesSearch || "").trim().toLowerCase();
+    let tips = archivesData?.tips || [];
+    if (filter === "win") tips = tips.filter((t) => t.status === "WON");
+    else if (filter === "lose") tips = tips.filter((t) => t.status === "LOST");
+    if (q) {
+      tips = tips.filter((t) => `${t.home || t.homeName || ""} ${t.away || t.awayName || ""} ${t.league || t.leagueName || ""} ${t.country || ""}`.toLowerCase().includes(q));
+    }
+
+    return `
+      <div class="archives-page">
+        <div class="hero-banner">
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <div class="flex items-center gap-2 flex-wrap">
+              <span class="sure-pill-tag" style="background:#334155;color:#fff;">📦 ARCHIVES · ALL PAST SETTLED TIPS</span>
+              <span class="sure-pill-tag">${stats.total} SETTLED · ${stats.winRate}% WIN RATE</span>
+            </div>
+            <button type="button" class="analyze-inline-btn" data-archives-refresh="1" style="background:#13A87E;color:#07100F;border-color:#7CE8C4;font-weight:700;">↻ Refresh Archives</button>
+          </div>
+          <h1 class="mt-2">Archives — Past Won &amp; Lost Tips</h1>
+          <div class="archives-stats">
+            <div>Total: <span>${stats.total}</span></div>
+            <div style="color:#10b981;">✅ Wins: <span>${stats.wins}</span></div>
+            <div style="color:#ef4444;">❌ Losses: <span>${stats.losses}</span></div>
+            <div>Win Rate: <span>${stats.winRate}%</span></div>
+          </div>
+          <div class="archives-tabs">
+            <button type="button" data-archives-filter="all" class="${filter === "all" ? "active" : ""}">All (${stats.total})</button>
+            <button type="button" data-archives-filter="win" class="${filter === "win" ? "active" : ""}">✅ Win (${stats.wins})</button>
+            <button type="button" data-archives-filter="lose" class="${filter === "lose" ? "active" : ""}">❌ Lose (${stats.losses})</button>
+          </div>
+          <input id="archivesSearch" type="search" value="${escapeHtml(state.archivesSearch || "")}" placeholder="Search team / league..." />
+        </div>
+        <div id="archivesList" class="mt-3" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:12px;">
+          ${tips.length === 0
+            ? `<div class="empty-state"><h3>${isLoadingArchives ? "Loading Archives..." : `No ${escapeHtml(filter)} tips yet.`}</h3></div>`
+            : tips.map((t) => {
+                const h = t.home || t.homeName || "Home";
+                const a = t.away || t.awayName || "Away";
+                const lg = t.league || t.leagueName || "Football";
+                const mkt = t.fairOddsTip || `${t.market || t.tipLabel || "Tip"} @ ${Number(t.odds || t.odd || 1.3).toFixed(2)}`;
+                const dt = t.isoDate || t.kickoffTime || t.kickoff || "";
+                const scoreStr = (t.homeScore !== undefined && t.homeScore !== null && t.awayScore !== undefined && t.awayScore !== null) ? `${t.homeScore} : ${t.awayScore}` : (t.finalScore || "");
+                return `
+                  <div class="panel p-3 tip-card ${t.status === "WON" ? "win-card" : "lose-card"}">
+                    <div class="flex items-center justify-between gap-2 text-xs text-muted">
+                      <span>${escapeHtml(lg)} · ${escapeHtml(dt)}</span>
+                      <span style="font-weight:800;color:${t.status === "WON" ? "#10b981" : "#ef4444"};">${t.status === "WON" ? "✅ WON" : "❌ LOST"}</span>
+                    </div>
+                    <div class="font-bold text-sm mt-1.5">${escapeHtml(h)} vs ${escapeHtml(a)} ${scoreStr ? `<span class="font-mono text-xs px-1.5 py-0.5 rounded" style="background:var(--ground-subtle);">${escapeHtml(scoreStr)}</span>` : ""}</div>
+                    <div class="text-xs font-semibold mt-1" style="color:var(--brand);">${escapeHtml(mkt)}</div>
+                    ${t.reason ? `<div class="text-xs text-muted mt-1">${escapeHtml(t.reason)}</div>` : ""}
+                  </div>
+                `;
+              }).join("")
+          }
+        </div>
+      </div>
+    `;
+  }
+
   function renderMainContent() {
     const main = document.getElementById("mainContent");
     if (!main) return;
@@ -7822,6 +7907,8 @@
         main.innerHTML = renderBestTipsView();
       } else if (r === "/safe-tips") {
         main.innerHTML = renderSafeTipsView();
+      } else if (r === "/archives" || r === "/archives/win" || r === "/archives/lose" || r === "/archives/all") {
+        main.innerHTML = renderArchivesView();
       } else if (r === "/opta-intel" || r === "/opta" || r === "/footymetrics") {
         main.innerHTML = renderOptaIntelView();
         const optaSearchEl = document.getElementById("optaSearchInput");

@@ -843,5 +843,30 @@ module.exports = async function handleHistoryProxy(req, res) {
   }
 };
 
+function getArchives() {
+  const allTips = readStore();
+  const normalized = allTips.map((t) => {
+    const raw = String(t.result || t.status || t.outcome || "").toUpperCase();
+    let status = "PENDING";
+    if (["WON", "WIN", "W", "SETTLED_WON", "CORRECT"].includes(raw)) status = "WON";
+    else if (["LOST", "LOSS", "L", "SETTLED_LOST", "WRONG"].includes(raw)) status = "LOST";
+    else if (["VOID", "PUSH", "CANCELLED", "POSTPONED"].includes(raw)) status = "VOID";
+    return { ...t, status };
+  });
+  const settled = normalized.filter((t) => t.status === "WON" || t.status === "LOST");
+  const wins = settled.filter((t) => t.status === "WON");
+  const losses = settled.filter((t) => t.status === "LOST");
+  const total = settled.length;
+  const winRate = total ? Math.round((wins.length / total) * 1000) / 10 : 0;
+  const sortNewest = (arr) => arr.slice().sort((a, b) => (Number(b.timestamp) || 0) - (Number(a.timestamp) || 0));
+  return {
+    all: sortNewest(settled),
+    wins: sortNewest(wins),
+    losses: sortNewest(losses),
+    stats: { total, wins: wins.length, losses: losses.length, winRate }
+  };
+}
+
 module.exports.buildTipHistory = buildTipHistory;
 module.exports.gradeTipByScore = gradeTipByScore;
+module.exports.getArchives = getArchives;

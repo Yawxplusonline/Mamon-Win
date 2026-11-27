@@ -6693,3 +6693,13 @@ ul {
   font-size: 0.65rem;
   color: var(--text-muted);
 }
+
+/* Archives Page */
+.archives-page { padding: 16px; }
+.archives-stats { display: flex; gap: 16px; flex-wrap: wrap; font-weight: bold; margin: 12px 0; }
+.archives-tabs { display: flex; gap: 8px; margin: 12px 0; flex-wrap: wrap; }
+.archives-tabs button { padding: 8px 16px; border-radius: 20px; border: 1px solid var(--line-soft, #ddd); background: var(--ground, #fff); color: var(--text, #111); cursor: pointer; font-weight: 700; font-size: 12px; }
+.archives-tabs button.active { background: #111; color: #fff; border-color: #111; }
+.win-card { border-left: 4px solid #10b981 !important; }
+.lose-card { border-left: 4px solid #ef4444 !important; }
+#archivesSearch { width: 100%; padding: 10px 12px; margin: 8px 0 0; border-radius: 8px; border: 1px solid var(--line-soft, #ddd); background: var(--ground, #fff); color: var(--text, #111); }

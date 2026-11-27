@@ -7749,21 +7749,22 @@ window.MAMON_REALTIME = (() => {
       confidencePct = Math.min(93, Math.round(70 + winGap * 0.35));
       category = "FORM";
       reason = `Opta 10g Form Edge: ${hName} ${hWin10}% vs ${aName} ${aWin10}%`;
-    } else if ((avgBtts >= 68 && avgBtts >= avgO25) || avgO25 >= 52) {
+    } else if ((avgBtts >= 55 && avgBtts >= avgO25) || avgO25 >= 46) {
       tipLabel = "Over 1.5 Goals";
       odd = oddO15;
       shortLabel = `O1.5 @ ${odd.toFixed(2)}`;
-      confidencePct = Math.min(90, Math.round(64 + Math.max(avgO25, avgBtts) * 0.28));
+      confidencePct = Math.min(91, Math.round(66 + Math.max(avgO25, avgBtts) * 0.28));
       category = "GOALS";
-      reason = `Opta 10g High-Scoring -> Safe Over 1.5 Goals (O2.5 ${avgO25}% · BTTS ${avgBtts}%)`;
-    } else if (avgO25 <= 42) {
-      const leanHome = hWin10 >= aWin10 || (hPpg + 0.15 >= aPpg);
-      tipLabel = leanHome ? `1X Double Chance (${hName} or Draw)` : `X2 Double Chance (${aName} or Draw)`;
-      odd = leanHome ? odd1x : oddX2;
-      shortLabel = `${leanHome ? "1X" : "X2"} @ ${odd.toFixed(2)}`;
-      confidencePct = Math.min(88, Math.round(70 + Math.abs(hWin10 - aWin10) * 0.3));
+      reason = `Opta High-Win Focus -> Over 1.5 Goals (O2.5 ${avgO25}% · BTTS ${avgBtts}%)`;
+    } else if (avgO25 <= 45) {
+      // Focus on 1X (Home or Draw) unless Away is an overwhelming favorite
+      const useAwayX2 = (aWin10 - hWin10 >= 22) && oddX2 <= 1.40;
+      tipLabel = useAwayX2 ? `X2 Double Chance (${aName} or Draw)` : `1X Double Chance (${hName} or Draw)`;
+      odd = useAwayX2 ? oddX2 : odd1x;
+      shortLabel = `${useAwayX2 ? "X2" : "1X"} @ ${odd.toFixed(2)}`;
+      confidencePct = Math.min(89, Math.round(72 + Math.abs(hWin10 - aWin10) * 0.3));
       category = "FORM";
-      reason = `Opta Tight/Low-Scoring Trend (${avgO25}% O2.5) -> Safe Double Chance ${shortLabel}`;
+      reason = `Opta High-Win Focus -> ${useAwayX2 ? "Strong Away X2" : "Home or Draw (1X)"} ${shortLabel}`;
     } else {
       const leanHome = hWin10 >= aWin10 || (hPpg + 0.15 >= aPpg);
       tipLabel = leanHome ? `1X Double Chance (${hName} or Draw)` : `X2 Double Chance (${aName} or Draw)`;

@@ -367,35 +367,12 @@ const server = http.createServer(async (req, res) => {
           let evPct = Number((((pModel * odd) - 1) * 100).toFixed(1));
           let confidencePct = Math.round(pModel * 100);
 
-          // 3. Tier Classification
+          // 3. Tier Classification (strictly <= 1.30 safe Double Chance / +0.5 markets)
           let tier = "FILTERED";
-          if (confidencePct >= 76 && odd >= 1.25 && odd <= 1.65 && evPct >= 2.5) {
-            tier = "TOP_PICK";
-          } else {
-            // Check VALUE_1X2 fallback
-            const ev1 = Number((((pModel1 * o1) - 1) * 100).toFixed(1));
-            const ev2 = Number((((pModel2 * o2) - 1) * 100).toFixed(1));
-            if (pModel1 >= 0.62 && o1 >= 1.77 && ev1 >= 4.0) {
-              tier = "VALUE_1X2";
-              market = "1";
-              odd = Number(o1.toFixed(2));
-              pModel = pModel1;
-              tipLabel = `${hName} Win (1)`;
-              shortLabel = `1 @ ${odd.toFixed(2)}`;
-              fairOdd = Number((1 / pModel).toFixed(2));
-              evPct = ev1;
-              confidencePct = Math.round(pModel * 100);
-            } else if (pModel2 >= 0.62 && o2 >= 1.77 && ev2 >= 4.0) {
-              tier = "VALUE_1X2";
-              market = "2";
-              odd = Number(o2.toFixed(2));
-              pModel = pModel2;
-              tipLabel = `${aName} Win (2)`;
-              shortLabel = `2 @ ${odd.toFixed(2)}`;
-              fairOdd = Number((1 / pModel).toFixed(2));
-              evPct = ev2;
-              confidencePct = Math.round(pModel * 100);
-            } else if (confidencePct >= 72 && odd >= 1.22 && evPct >= 0.0) {
+          if (odd <= 1.30 && odd >= 1.05 && evPct >= 0.0) {
+            if (confidencePct >= 76 && evPct >= 2.5) {
+              tier = "TOP_PICK";
+            } else if (confidencePct >= 72) {
               tier = "LEAN";
             }
           }

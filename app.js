@@ -7877,12 +7877,25 @@
   function renderTipCard(tip, m) {
     if (!tip) return "";
     const highEv = Number(tip.evPct || 0) >= 5;
+    const pd = tip.priceDrop;
+    let dropBadgeHtml = "";
+    if (pd && pd.hasDrop) {
+      if (pd.dropStatus === "VALUE_TIGHT") {
+        dropBadgeHtml = `<span class="drop-badge drop-badge-tight">⚠️ Price Dropped — Value Tight (${Number(pd.prevOdd).toFixed(2)} → ${Number(pd.currOdd).toFixed(2)})</span>`;
+      } else if (pd.signalType === "STEAM_DROP") {
+        dropBadgeHtml = `<span class="drop-badge drop-badge-steam">🔥 Steam Drop -${pd.dropPct}% (${Number(pd.prevOdd).toFixed(2)} → ${Number(pd.currOdd).toFixed(2)})</span>`;
+      } else {
+        const label = pd.signalType === "SHARP_DROP" ? "Sharp Drop" : "Drop";
+        dropBadgeHtml = `<span class="drop-badge drop-badge-sharp">📉 ${label} -${pd.dropPct}% (${Number(pd.prevOdd).toFixed(2)} → ${Number(pd.currOdd).toFixed(2)})</span>`;
+      }
+    }
     return `
       <div class="panel p-3 tip-card ${highEv ? "win-card" : ""}" style="border-left:4px solid ${highEv ? "#10b981" : "#2563eb"};">
         <div class="flex items-center justify-between gap-2 flex-wrap">
           <b>${escapeHtml(m.homeName || m.homeTeamName || "Home")} vs ${escapeHtml(m.awayName || m.awayTeamName || "Away")}</b>
           <span class="text-xs text-muted">${escapeHtml(m.leagueName || m.league || "Football")} • ${escapeHtml(m.kickoffTime || m.displayTime || "Today")}</span>
         </div>
+        ${dropBadgeHtml ? `<div class="mt-1">${dropBadgeHtml}</div>` : ""}
         <div style="font-size:15px;font-weight:700;margin-top:6px;color:var(--brand);">${escapeHtml(tip.fairOddsTip || `${tip.tipLabel} @ ${tip.bookieOdd || tip.odd}`)}</div>
         <div class="text-xs mt-1">${escapeHtml(tip.consensusStatus || "")} • Conf ${tip.confidencePct || 0}% • EV ${tip.evPct >= 0 ? "+" : ""}${tip.evPct || 0}% • ${tip.votesForPick || 0}/5 Engines</div>
         <div class="text-xs text-muted mt-0.5">Opta ${tip.homeAdjPct ?? m.hAdjPct ?? "-"}% - ${tip.awayAdjPct ?? m.aAdjPct ?? "-"}% • ${escapeHtml(tip.runinSummary || m.runinLabel || "")}</div>
@@ -7895,6 +7908,7 @@
     return `
       <div class="intel-tabs mt-2 mb-3" style="border-radius:var(--radius-md);background:var(--ground-subtle);padding:6px;">
         <button type="button" class="filter-chip${f === "ALL" ? " is-active" : ""}" data-sec-filter="ALL">All</button>
+        <button type="button" class="filter-chip${f === "DROPS" ? " is-active" : ""}" data-sec-filter="DROPS">📉 Price Drops</button>
         <button type="button" class="filter-chip${f === "EV0" ? " is-active" : ""}" data-sec-filter="EV0">EV &ge; 0%</button>
         <button type="button" class="filter-chip${f === "EV5" ? " is-active" : ""}" data-sec-filter="EV5">🔥 EV &ge; 5%</button>
         <button type="button" class="filter-chip${f === "PROB80" ? " is-active" : ""}" data-sec-filter="PROB80">🎯 80%+ Prob</button>

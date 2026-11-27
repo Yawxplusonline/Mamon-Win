@@ -294,12 +294,33 @@ const server = http.createServer(async (req, res) => {
       await handleBookmakersProxy(req, res);
       return;
     }
+    const myTipsOddsSnapshot = global.__myTipsOddsSnapshot || (global.__myTipsOddsSnapshot = new Map());
+
     if (reqUrl.pathname === "/api/my-tips") {
       try {
         const includeAll = reqUrl.searchParams.get("includeAll") === "1";
         const fmData = await handleFootyMetricsProxy.fetchFootyMetricsIntelligence?.().catch(() => null);
         const tips = [];
         const tierOrder = { TOP_PICK: 1, VALUE_1X2: 2, LEAN: 3, FILTERED: 4 };
+
+        const classifyPriceDrop = (snapKey, currOdd, tier, evPct) => {
+          const prev = myTipsOddsSnapshot.get(snapKey);
+          if (!prev) {
+            myTipsOddsSnapshot.set(snapKey, currOdd);
+            return { hasDrop: false, prevOdd: currOdd, currOdd, dropPct: 0, signalType: "NONE", dropStatus: "NONE", dropNote: "" };
+          }
+          const dropPct = prev > 0 && currOdd > 0 ? Number((((prev - currOdd) / prev) * 100).toFixed(1)) : 0;
+          if (prev <= currOdd || dropPct < 2.0) {
+            return { hasDrop: false, prevOdd: prev, currOdd, dropPct: Math.max(0, dropPct), signalType: "NONE", dropStatus: "NONE", dropNote: "" };
+          }
+          const signalType = dropPct >= 6.0 ? "STEAM_DROP" : dropPct >= 3.5 ? "SHARP_DROP" : "MODERATE_DROP";
+          const isQualified = (tier === "TOP_PICK" || tier === "VALUE_1X2" || tier === "LEAN") && evPct >= 0 && currOdd >= 1.25;
+          const dropStatus = isQualified ? "QUALIFIED_DROP" : (dropPct >= 3.5 && (currOdd < 1.25 || evPct < 0) ? "VALUE_TIGHT" : "NONE");
+          const dropNote = dropStatus === "QUALIFIED_DROP"
+            ? `Dropped ${dropPct}% (${prev.toFixed(2)} -> ${currOdd.toFixed(2)}); +${evPct}% EV still holds`
+            : `Dropped ${dropPct}% (${prev.toFixed(2)} -> ${currOdd.toFixed(2)}); Price Dropped — Value Tight`;
+          return { hasDrop: true, prevOdd: prev, currOdd, dropPct, signalType, dropStatus, dropNote };
+        };
 
         for (const f of fmData?.fixtures || []) {
           const hName = f.home?.name || "Home";
@@ -379,6 +400,11 @@ const server = http.createServer(async (req, res) => {
             }
           }
 
+          const priceDrop = classifyPriceDrop(`${f.id}:${market}`, odd, tier, evPct);
+          if (priceDrop.dropStatus === "VALUE_TIGHT" && tier === "TOP_PICK") {
+            tier = "FILTERED";
+          }
+
           if (!includeAll && (tier === "FILTERED" || evPct < 0 || odd < 1.22)) continue;
 
           tips.push({
@@ -393,11 +419,19 @@ const server = http.createServer(async (req, res) => {
             fairOdd,
             confidencePct,
             evPct,
-            tier
+            tier,
+            priceDrop
           });
         }
 
-        tips.sort((a, b) => (tierOrder[a.tier] - tierOrder[b.tier]) || (b.evPct - a.evPct) || (b.confidencePct - a.confidencePct));
+        tips.sort((a, b) => {
+          const tDiff = tierOrder[a.tier] - tierOrder[b.tier];
+          if (tDiff !== 0) return tDiff;
+          const aDropBoost = a.priceDrop?.dropStatus === "QUALIFIED_DROP" ? 1 : 0;
+          const bDropBoost = b.priceDrop?.dropStatus === "QUALIFIED_DROP" ? 1 : 0;
+          if (aDropBoost !== bDropBoost) return bDropBoost - aDropBoost;
+          return (b.evPct - a.evPct) || (b.confidencePct - a.confidencePct);
+        });
         const topPickCount = tips.filter((t) => t.tier === "TOP_PICK").length;
 
         res.writeHead(200, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" });

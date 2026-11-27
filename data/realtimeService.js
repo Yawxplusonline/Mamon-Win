@@ -8025,6 +8025,8 @@ window.MAMON_REALTIME = (() => {
     const evPct = Math.round(((modelProb * bookieOdd) - 1) * 1000) / 10;
     const isValuePick = evPct >= 0;
     confidencePct = Math.round(modelProb * 100);
+    // Strict 80%+ Confidence Gate: never issue tips below 80% confidence
+    if (confidencePct < 80) return null;
     const fairOddsText = `Fair ${fairOdd.toFixed(2)} vs Bookie ${bookieOdd.toFixed(2)} (${evPct >= 0 ? "+" : ""}${evPct}% EV)`;
     const fairOddsTip = `${tipLabel} @ ${bookieOdd.toFixed(2)} (Fair ${fairOdd.toFixed(2)} · ${evPct >= 0 ? "+" : ""}${evPct}% EV · ${votesForPick}/5 Engines)`;
 

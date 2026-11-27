@@ -7636,7 +7636,7 @@
         const odd = Number(t.odd || 0);
         const votes = Number(t.votesForPick || 0);
         const gap = Math.abs(Number(t.homeAdjPct || 50) - Number(t.awayAdjPct || 50));
-        return odd >= 1.15 && odd < 1.75 && Number(t.evPct ?? 0) >= -1 && (votes >= 3 || (t.confidencePct >= 76 && gap >= 16));
+        return Number(t.confidencePct || 0) >= 80 && odd >= 1.12 && odd < 1.75 && Number(t.evPct ?? 0) >= -1 && (votes >= 3 || gap >= 16);
       })
       .sort((a, b) => (Number(b.evPct || 0) - Number(a.evPct || 0)) || (Number(b.votesForPick || 0) - Number(a.votesForPick || 0)) || (b.confidencePct - a.confidencePct));
 
@@ -7645,7 +7645,7 @@
         const odd = Number(t.odd || 0);
         const s = String(t.shortLabel || "");
         const isSafeMarket = s.startsWith("1X @") || s.startsWith("X2 @") || s.startsWith("O1.5 @");
-        return isSafeMarket && odd >= 1.12 && odd <= 1.50 && Number(t.confidencePct || 0) >= 75;
+        return isSafeMarket && odd >= 1.12 && odd <= 1.50 && Number(t.confidencePct || 0) >= 80;
       })
       .sort((a, b) => (b.confidencePct - a.confidencePct) || (Number(a.odd || 9) - Number(b.odd || 9)));
 

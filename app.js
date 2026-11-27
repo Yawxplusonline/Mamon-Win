@@ -1505,7 +1505,7 @@
         )
         .join("")}</div>`;
 
-    const optaModalTip = m.optaTip || (RT?.computeOptaIntelTipForMatch ? RT.computeOptaIntelTipForMatch(m, footyMetricsData) : null);
+    const optaModalTip = match.optaTip || (RT?.computeOptaIntelTipForMatch ? RT.computeOptaIntelTipForMatch(match, footyMetricsData) : null);
 
     return `
       ${optaModalTip ? `
@@ -6112,7 +6112,7 @@
               <span>🏆 ${escapeHtml(lgKey)}</span>
               <span class="count">${lgItems.length} game${lgItems.length === 1 ? "" : "s"}</span>
             </div>
-            <div>${lgItems.map((item, idx) => renderMismatchCard(item, idx, isStrong)).join("")}</div>
+            <div>${lgItems.map((item, idx) => renderMismatchGameCard(item, idx, isStrong)).join("")}</div>
           </div>
         `).join("");
     };

@@ -296,52 +296,115 @@ const server = http.createServer(async (req, res) => {
     }
     if (reqUrl.pathname === "/api/my-tips") {
       try {
+        const includeAll = reqUrl.searchParams.get("includeAll") === "1";
         const fmData = await handleFootyMetricsProxy.fetchFootyMetricsIntelligence?.().catch(() => null);
         const tips = [];
+        const tierOrder = { TOP_PICK: 1, VALUE_1X2: 2, LEAN: 3, FILTERED: 4 };
+
         for (const f of fmData?.fixtures || []) {
           const hName = f.home?.name || "Home";
           const aName = f.away?.name || "Away";
-          const o1 = Number(f.odds?.odd1 || 1.95);
-          const oX = Number(f.odds?.oddX || 3.45);
-          const o2 = Number(f.odds?.odd2 || 3.60);
-          const o1x = Number(f.odds?.odd1x || 1.25);
-          const oX2 = Number(f.odds?.oddX2 || 1.30);
-          const oO15 = Number(f.odds?.oddOver15 || 1.26);
-          const hWin = Number(f.home?.win10 ?? 50);
-          const aWin = Number(f.away?.win10 ?? 50);
-          const avgO25 = Math.round(((Number(f.home?.over2510 ?? 55) + Number(f.away?.over2510 ?? 55)) / 2));
-          const favHome = hWin >= aWin;
-          const shortLabel = favHome ? `1X @ ${o1x.toFixed(2)}` : `X2 @ ${oX2.toFixed(2)}`;
-          const tipLabel = favHome ? `1X Double Chance (${hName} or Draw)` : `X2 Double Chance (${aName} or Draw)`;
-          const odd = favHome ? o1x : oX2;
-          const sum = (1 / o1) + (1 / oX) + (1 / o2);
-          const pH = (1 / o1) / sum;
-          const pA = (1 / o2) / sum;
-          const modelProb = Math.max(0.20, Math.min(0.90, favHome ? (1 - pA * 0.85) : (1 - pH * 0.85)));
-          const fairOdd = Math.round((1 / modelProb) * 100) / 100;
-          const evPct = Math.round(((modelProb * odd) - 1) * 1000) / 10;
-          if (evPct < -2) continue;
+          const o1 = Math.max(1.02, Number(f.odds?.odd1 || 1.95));
+          const oX = Math.max(1.02, Number(f.odds?.oddX || 3.45));
+          const o2 = Math.max(1.02, Number(f.odds?.odd2 || 3.60));
+          const o1x = Number(f.odds?.odd1x || (1 / ((1 / o1) + (1 / oX)) * 0.94));
+          const oX2 = Number(f.odds?.oddX2 || (1 / ((1 / oX) + (1 / o2)) * 0.94));
+
+          // 1. No-Vig Market Normalization
+          const S = (1 / o1) + (1 / oX) + (1 / o2);
+          const pFair1 = (1 / o1) / S;
+          const pFairX = (1 / oX) / S;
+          const pFair2 = (1 / o2) / S;
+
+          // 2. Calibrated Model Probability (blending no-vig market with Opta 10g form)
+          const hWin = Number(f.home?.win10 ?? 50) / 100;
+          const aWin = Number(f.away?.win10 ?? 50) / 100;
+          const formSum = Math.max(0.1, hWin + aWin + 0.35);
+          const pForm1 = hWin / formSum;
+          const pForm2 = aWin / formSum;
+          const pFormX = 0.35 / formSum;
+
+          let pModel1 = Math.max(0.05, Math.min(0.88, pFair1 * 0.72 + pForm1 * 0.28));
+          let pModelX = Math.max(0.08, Math.min(0.45, pFairX * 0.78 + pFormX * 0.22));
+          let pModel2 = Math.max(0.05, Math.min(0.88, pFair2 * 0.72 + pForm2 * 0.28));
+          const mSum = pModel1 + pModelX + pModel2;
+          pModel1 /= mSum;
+          pModelX /= mSum;
+          pModel2 /= mSum;
+
+          const pModel1X = pModel1 + pModelX;
+          const pModelX2 = pModelX + pModel2;
+
+          // Select stronger Double Chance side
+          const use1X = pModel1X >= pModelX2;
+          let market = use1X ? "1X" : "X2";
+          let odd = Number((use1X ? o1x : oX2).toFixed(2));
+          let pModel = use1X ? pModel1X : pModelX2;
+          let tipLabel = use1X ? `1X Double Chance (${hName} or Draw)` : `X2 Double Chance (${aName} or Draw)`;
+          let shortLabel = `${market} @ ${odd.toFixed(2)}`;
+          let fairOdd = Number((1 / pModel).toFixed(2));
+          let evPct = Number((((pModel * odd) - 1) * 100).toFixed(1));
+          let confidencePct = Math.round(pModel * 100);
+
+          // 3. Tier Classification
+          let tier = "FILTERED";
+          if (confidencePct >= 76 && odd >= 1.25 && odd <= 1.65 && evPct >= 2.5) {
+            tier = "TOP_PICK";
+          } else {
+            // Check VALUE_1X2 fallback
+            const ev1 = Number((((pModel1 * o1) - 1) * 100).toFixed(1));
+            const ev2 = Number((((pModel2 * o2) - 1) * 100).toFixed(1));
+            if (pModel1 >= 0.62 && o1 >= 1.55 && ev1 >= 4.0) {
+              tier = "VALUE_1X2";
+              market = "1";
+              odd = Number(o1.toFixed(2));
+              pModel = pModel1;
+              tipLabel = `${hName} Win (1)`;
+              shortLabel = `1 @ ${odd.toFixed(2)}`;
+              fairOdd = Number((1 / pModel).toFixed(2));
+              evPct = ev1;
+              confidencePct = Math.round(pModel * 100);
+            } else if (pModel2 >= 0.62 && o2 >= 1.55 && ev2 >= 4.0) {
+              tier = "VALUE_1X2";
+              market = "2";
+              odd = Number(o2.toFixed(2));
+              pModel = pModel2;
+              tipLabel = `${aName} Win (2)`;
+              shortLabel = `2 @ ${odd.toFixed(2)}`;
+              fairOdd = Number((1 / pModel).toFixed(2));
+              evPct = ev2;
+              confidencePct = Math.round(pModel * 100);
+            } else if (confidencePct >= 72 && odd >= 1.22 && evPct >= 0.0) {
+              tier = "LEAN";
+            }
+          }
+
+          if (!includeAll && (tier === "FILTERED" || evPct < 0 || odd < 1.22)) continue;
+
           tips.push({
-            fixtureId: f.id,
-            homeName: hName,
-            awayName: aName,
-            leagueName: f.league?.name || "Football",
-            kickoffTime: f.timestamp ? new Date(f.timestamp).toISOString().slice(11, 16) : "Today",
-            tipLabel,
+            id: f.id,
+            fixture: `${hName} vs ${aName}`,
+            league: f.league?.name || "Football",
+            kickoff: f.timestamp ? new Date(f.timestamp).toISOString().slice(11, 16) : "Today",
+            market,
             shortLabel,
+            tipLabel,
             odd,
             fairOdd,
+            confidencePct,
             evPct,
-            confidencePct: Math.round(modelProb * 100),
-            fairOddsTip: `${tipLabel} @ ${odd.toFixed(2)} (Fair ${fairOdd.toFixed(2)} · ${evPct >= 0 ? "+" : ""}${evPct}% EV)`
+            tier
           });
         }
-        tips.sort((a, b) => b.evPct - a.evPct);
+
+        tips.sort((a, b) => (tierOrder[a.tier] - tierOrder[b.tier]) || (b.evPct - a.evPct) || (b.confidencePct - a.confidencePct));
+        const topPickCount = tips.filter((t) => t.tier === "TOP_PICK").length;
+
         res.writeHead(200, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" });
-        res.end(JSON.stringify({ count: tips.length, updatedAt: new Date().toISOString(), tips }));
+        res.end(JSON.stringify({ ok: true, count: tips.length, topPickCount, updatedAt: new Date().toISOString(), tips }));
       } catch (err) {
         res.writeHead(500, { "Content-Type": "application/json; charset=utf-8" });
-        res.end(JSON.stringify({ error: err.message, tips: [] }));
+        res.end(JSON.stringify({ ok: false, error: err.message, tips: [] }));
       }
       return;
     }

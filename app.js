@@ -7935,6 +7935,27 @@
       ...liveMatches.filter((m) => !isNcaaOrWomenMatch(m) && isMatchTodayStrict(m))
     ]).filter(isWinningLeagueMatch);
 
+    const RT = window.AMGRealtime || {};
+    const withTips = pool.map((m) => {
+      const tip = m.optaTip || (typeof RT.computeOptaIntelTipForMatch === "function" ? RT.computeOptaIntelTipForMatch(m, footyMetricsData) : null);
+      return { m, tip };
+    }).sort((a, b) => Number(b.tip?.evPct ?? -999) - Number(a.tip?.evPct ?? -999));
+
+    const tipsHtml = withTips.map(({ m, tip }) => {
+      if (!tip) return "";
+      const highEv = Number(tip.evPct || 0) >= 5;
+      return `
+        <div class="panel p-3 tip-card ${highEv ? "win-card" : ""}" style="border-left:4px solid ${highEv ? "#10b981" : "#2563eb"};margin-bottom:10px;">
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <b>${escapeHtml(m.homeName || m.homeTeamName || "Home")} vs ${escapeHtml(m.awayName || m.awayTeamName || "Away")}</b>
+            <span class="text-xs text-muted">${escapeHtml(m.leagueName || m.league || "Football")} • ${escapeHtml(m.kickoffTime || m.displayTime || "Today")}</span>
+          </div>
+          <div style="font-size:15px;font-weight:700;margin-top:6px;color:var(--brand);">${escapeHtml(tip.fairOddsTip || `${tip.tipLabel} @ ${tip.bookieOdd || tip.odd}`)}</div>
+          <div class="text-xs mt-1">${escapeHtml(tip.consensusStatus || "")} • Conf ${tip.confidencePct || 0}% • EV ${tip.evPct >= 0 ? "+" : ""}${tip.evPct || 0}% • ${tip.votesForPick || 0}/5 Engines</div>
+        </div>
+      `;
+    }).join("");
+
     return `
       <div class="hero-banner">
         <div class="flex items-center gap-2 flex-wrap">
@@ -7946,7 +7967,7 @@
       </div>
       ${pool.length === 0
         ? `<div class="empty-state"><h3>No matches scheduled today in these Winning Leagues</h3><p class="text-sm">Check back when fixtures from England League One, Denmark First Division, Iran Persian Gulf Pro League, AFC Champions League Two, or Argentina Primera LPF are on today's slate.</p></div>`
-        : renderCountryGroupedLeagues(pool, false)
+        : `${tipsHtml}${renderCountryGroupedLeagues(pool, false)}`
       }
     `;
   }

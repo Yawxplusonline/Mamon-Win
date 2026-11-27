@@ -375,7 +375,7 @@ const server = http.createServer(async (req, res) => {
             // Check VALUE_1X2 fallback
             const ev1 = Number((((pModel1 * o1) - 1) * 100).toFixed(1));
             const ev2 = Number((((pModel2 * o2) - 1) * 100).toFixed(1));
-            if (pModel1 >= 0.62 && o1 >= 1.55 && ev1 >= 4.0) {
+            if (pModel1 >= 0.62 && o1 >= 1.77 && ev1 >= 4.0) {
               tier = "VALUE_1X2";
               market = "1";
               odd = Number(o1.toFixed(2));
@@ -385,7 +385,7 @@ const server = http.createServer(async (req, res) => {
               fairOdd = Number((1 / pModel).toFixed(2));
               evPct = ev1;
               confidencePct = Math.round(pModel * 100);
-            } else if (pModel2 >= 0.62 && o2 >= 1.55 && ev2 >= 4.0) {
+            } else if (pModel2 >= 0.62 && o2 >= 1.77 && ev2 >= 4.0) {
               tier = "VALUE_1X2";
               market = "2";
               odd = Number(o2.toFixed(2));

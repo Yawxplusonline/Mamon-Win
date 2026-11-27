@@ -6703,3 +6703,5 @@ ul {
 .win-card { border-left: 4px solid #10b981 !important; }
 .lose-card { border-left: 4px solid #ef4444 !important; }
 #archivesSearch { width: 100%; padding: 10px 12px; margin: 8px 0 0; border-radius: 8px; border: 1px solid var(--line-soft, #ddd); background: var(--ground, #fff); color: var(--text, #111); }
+
+.topbar-nav { flex-wrap: wrap !important; justify-content: center !important; border-radius: 16px !important; overflow-x: visible !important; }

@@ -6721,3 +6721,11 @@ ul {
   color: #d97706;
   border: 1px solid rgba(245, 158, 11, 0.35);
 }
+
+.sub-toggle { display:flex; gap:8px; margin:10px 0 14px; }
+.sub-toggle button {
+  padding:6px 14px; border:1px solid #b7e4d3; border-radius:999px;
+  background:#f1fbf7; cursor:pointer; font-weight:600;
+}
+.sub-toggle button.active { background:#0b7a5a; color:#fff; border-color:#0b7a5a; }
+.section-head { font-weight:700; margin:6px 0; }

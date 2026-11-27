@@ -409,9 +409,12 @@ const server = http.createServer(async (req, res) => {
 
           tips.push({
             id: f.id,
+            fixtureId: f.id,
             fixture: `${hName} vs ${aName}`,
             league: f.league?.name || "Football",
+            leagueId: f.league?.id || f.league?.name || "Football",
             kickoff: f.timestamp ? new Date(f.timestamp).toISOString().slice(11, 16) : "Today",
+            timestamp: f.timestamp || Date.now(),
             market,
             shortLabel,
             tipLabel,
@@ -432,10 +435,59 @@ const server = http.createServer(async (req, res) => {
           if (aDropBoost !== bDropBoost) return bDropBoost - aDropBoost;
           return (b.evPct - a.evPct) || (b.confidencePct - a.confidencePct);
         });
-        const topPickCount = tips.filter((t) => t.tier === "TOP_PICK").length;
+
+        if (includeAll) {
+          const topPickCount = tips.filter((t) => t.tier === "TOP_PICK").length;
+          res.writeHead(200, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" });
+          res.end(JSON.stringify({ ok: true, count: tips.length, analysed: tips.length, topPickCount, updatedAt: new Date().toISOString(), tips }));
+          return;
+        }
+
+        const DAILY_LIMIT = 15;
+        const MAX_PER_LEAGUE = 3;
+        const VIRTUAL = /esportsbattle|fast\s*lane/i;
+        const dayKey = (d = new Date()) => d.toISOString().slice(0, 10);
+        global.__dailyTips = global.__dailyTips || {};
+
+        const selectDailyTips = (list) => {
+          const seen = new Set();
+          const pool = list.filter((t) => {
+            if (t.tier === "FILTERED") return false;
+            if (VIRTUAL.test(t.league || "")) return false;
+            if (seen.has(t.fixtureId)) return false;
+            seen.add(t.fixtureId);
+            return true;
+          });
+          const picked = [], overflow = [], perLeague = {};
+          for (const t of pool) {
+            if (picked.length >= DAILY_LIMIT) break;
+            const lg = t.leagueId || t.league;
+            if ((perLeague[lg] || 0) >= MAX_PER_LEAGUE) { overflow.push(t); continue; }
+            perLeague[lg] = (perLeague[lg] || 0) + 1;
+            picked.push(t);
+          }
+          for (const t of overflow) {
+            if (picked.length >= DAILY_LIMIT) break;
+            picked.push(t);
+          }
+          return picked;
+        };
+
+        const key = dayKey();
+        const todayTips = tips.filter((t) => dayKey(new Date(t.timestamp)) === key);
+        const frozen = global.__dailyTips[key];
+        let dailyTips;
+        if (!frozen) {
+          dailyTips = selectDailyTips(todayTips.filter((t) => new Date(t.timestamp).getTime() > Date.now()));
+          if (dailyTips.length) global.__dailyTips[key] = dailyTips.map((t) => t.fixtureId);
+        } else {
+          const byId = new Map(todayTips.map((t) => [t.fixtureId, t]));
+          dailyTips = frozen.map((id) => byId.get(id)).filter(Boolean);
+        }
+        const topPickCount = dailyTips.filter((t) => t.tier === "TOP_PICK").length;
 
         res.writeHead(200, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" });
-        res.end(JSON.stringify({ ok: true, count: tips.length, topPickCount, updatedAt: new Date().toISOString(), tips }));
+        res.end(JSON.stringify({ ok: true, count: dailyTips.length, analysed: todayTips.length, topPickCount, updatedAt: new Date().toISOString(), tips: dailyTips }));
       } catch (err) {
         res.writeHead(500, { "Content-Type": "application/json; charset=utf-8" });
         res.end(JSON.stringify({ ok: false, error: err.message, tips: [] }));

@@ -7957,12 +7957,13 @@
     const r = state.route;
 
     try {
-      if (r === "/" || r === "") {
+  window.__setTipsSubView = (v) => { state.tipsSubView = v; renderMainContent(); };
+  window.__setHistorySubView = (v) => { state.historySubView = v; renderMainContent(); };
+
+  if (r === "/" || r === "" || r === "/handicap" || r === "/handicap-tips" || r === "/value-bets" || r === "/worst-teams" || r === "/worst-teams-today" || r === "/goals" || r === "/shots" || r === "/throwins") {
         main.innerHTML = renderHomeView();
       } else if (r === "/ou-props" || r === "/stat-props") {
         main.innerHTML = renderStatPropsView();
-      } else if (r === "/handicap" || r === "/handicap-tips" || r === "/value-bets") {
-        main.innerHTML = renderHandicapValueBetsView();
       } else if (r === "/sure-odds" || r === "/game-points") {
         main.innerHTML = renderSureOddsView();
         bindSureCalculatorEvents();
@@ -7976,18 +7977,35 @@
         main.innerHTML = renderMatchesView();
       } else if (r === "/strong-teams" || r === "/strong-teams-today" || r === "/power-picks" || r === "/community") {
         main.innerHTML = renderStrongTeamsView();
-      } else if (r === "/worst-teams" || r === "/worst-teams-today") {
-        main.innerHTML = renderWorstTeamsView();
       } else if (r === "/odds-mismatch") {
         main.innerHTML = renderOddsMismatchView();
-      } else if (r === "/best-tips") {
-        main.innerHTML = renderBestTipsView();
-      } else if (r === "/safe-tips") {
-        main.innerHTML = renderSafeTipsView();
+      } else if (r === "/tips" || r === "/best-tips" || r === "/safe-tips") {
+        if (r === "/safe-tips") state.tipsSubView = "safe";
+        else if (r === "/best-tips") state.tipsSubView = "best";
+        const tv = state.tipsSubView || "best";
+        const bodyHtml = tv === "safe" ? renderSafeTipsView() : renderBestTipsView();
+        const analysedCount = window.__analysed || 15;
+        main.innerHTML = `
+          <div class="section-head">Top ${Math.min(15, analysedCount)} of ${analysedCount} analysed</div>
+          <div class="sub-toggle">
+            <button type="button" class="${tv === "best" ? "active" : ""}" onclick="window.__setTipsSubView('best')">🔥 Best</button>
+            <button type="button" class="${tv === "safe" ? "active" : ""}" onclick="window.__setTipsSubView('safe')">🛡️ Safe</button>
+          </div>
+          ${bodyHtml}
+        `;
       } else if (r === "/winning-league") {
         main.innerHTML = renderWinningLeagueView();
-      } else if (r === "/archives" || r === "/archives/win" || r === "/archives/lose" || r === "/archives/all") {
-        main.innerHTML = renderArchivesView();
+      } else if (r === "/archives" || r === "/archives/win" || r === "/archives/lose" || r === "/archives/all" || r === "/history" || r === "/results" || r === "/tip-history") {
+        if (r.startsWith("/archives")) state.historySubView = "archives";
+        const hv = state.historySubView || "history";
+        const bodyHtml = hv === "archives" ? renderArchivesView() : renderHistoryView();
+        main.innerHTML = `
+          <div class="sub-toggle">
+            <button type="button" class="${hv === "history" ? "active" : ""}" onclick="window.__setHistorySubView('history')">📜 History</button>
+            <button type="button" class="${hv === "archives" ? "active" : ""}" onclick="window.__setHistorySubView('archives')">📦 Archives</button>
+          </div>
+          ${bodyHtml}
+        `;
       } else if (r === "/opta-intel" || r === "/opta" || r === "/footymetrics") {
         main.innerHTML = renderOptaIntelView();
         const optaSearchEl = document.getElementById("optaSearchInput");
@@ -8026,7 +8044,7 @@
             }, 140);
           });
         }
-      } else if (r === "/history" || r === "/results" || r === "/tip-history") {
+      } else if (r === "/history_unused") {
         main.innerHTML = renderHistoryView();
         const histSearch = document.getElementById("historySearchInput");
         if (histSearch) {

@@ -7875,7 +7875,7 @@
   }
 
   function renderTipCard(tip, m) {
-    if (!tip) return "";
+    if (!tip || tip.consensusStatus !== "UNANIMOUS") return "";
     const highEv = Number(tip.evPct || 0) >= 5;
     const pd = tip.priceDrop;
     let dropBadgeHtml = "";
@@ -7904,7 +7904,7 @@
   }
 
   function renderSectionTipFilterBar() {
-    const f = state.sectionTipFilter || "ALL";
+    const f = state.sectionTipFilter || "UNANIMOUS";
     return `
       <div class="intel-tabs mt-2 mb-3" style="border-radius:var(--radius-md);background:var(--ground-subtle);padding:6px;">
         <button type="button" class="filter-chip${f === "ALL" ? " is-active" : ""}" data-sec-filter="ALL">All</button>

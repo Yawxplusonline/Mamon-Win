@@ -7942,12 +7942,7 @@
     const pool = deduplicateMatches([
       ...getAllTodayGamesPool(),
       ...liveMatches.filter((m) => !isNcaaOrWomenMatch(m) && isMatchTodayStrict(m))
-    ]).filter((m) => {
-      if (!isWinningLeagueMatch(m)) return false;
-      const st = String(m.status || m.matchStatus || m.state || "").trim().toUpperCase();
-      if (m.isFinished || m.finished || st === "FT" || st === "AET" || st === "PEN" || st === "FINISHED" || st === "ENDED" || st === "3") return false;
-      return true;
-    });
+    ]).filter(isWinningLeagueMatch);
 
     const RT = window.AMGRealtime || {};
     const withTips = pool.map((m) => {

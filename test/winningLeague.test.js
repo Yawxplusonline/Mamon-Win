@@ -1,13 +1,13 @@
 const assert = require("assert");
 const { WINNING_LEAGUES, matchWinningLeague, mapMatchState, isLocalToday } = require("../data/winningLeagues");
 
-// 1. League config & matching
-assert.strictEqual(WINNING_LEAGUES.length, 5);
-assert.strictEqual(matchWinningLeague("League One", "England")?.key, "england_league_one");
+// 1. League config & matching (strictly 4 leagues)
+assert.strictEqual(WINNING_LEAGUES.length, 4);
 assert.strictEqual(matchWinningLeague("First Division", "Denmark")?.key, "denmark_first_division");
 assert.strictEqual(matchWinningLeague("Persian Gulf Pro League", "Iran")?.key, "iran_persian_gulf");
 assert.strictEqual(matchWinningLeague("AFC Champions League Two", "International")?.key, "afc_champions_league_two");
 assert.strictEqual(matchWinningLeague("Liga Profesional", "Argentina")?.key, "argentina_primera_lpf");
+assert.strictEqual(matchWinningLeague("League One", "England"), null);
 assert.strictEqual(matchWinningLeague("Premier League", "England"), null);
 
 // 2. Status mapping

@@ -326,9 +326,12 @@ const server = http.createServer(async (req, res) => {
           const full = `${countryName} ${leagueName}`.toLowerCase();
           return (
             ((full.includes("denmark") || full.includes("danish")) && (full.includes("first division") || full.includes("1st division") || full.includes("nordicbet"))) ||
+            full.includes("persian gulf pro league") ||
             (full.includes("iran") && full.includes("persian gulf")) ||
             full.includes("afc champions league two") ||
-            (full.includes("argentina") && (full.includes("primera lpf") || full.includes("liga profesional")))
+            full.includes("primera lpf") ||
+            full.includes("liga profesional de f") ||
+            (full.includes("argentina") && full.includes("liga profesional"))
           );
         };
 
@@ -519,8 +522,21 @@ const server = http.createServer(async (req, res) => {
     if (reqUrl.pathname === "/api/tips") {
       const section = (reqUrl.searchParams.get("section") || "winning-league").toLowerCase();
       const fmData = await handleFootyMetricsProxy.fetchFootyMetricsIntelligence?.().catch(() => null);
+      const isAllowedTargetLeague = (leagueName = "", countryName = "") => {
+        const full = `${countryName} ${leagueName}`.toLowerCase();
+        return (
+          ((full.includes("denmark") || full.includes("danish")) && (full.includes("first division") || full.includes("1st division") || full.includes("nordicbet"))) ||
+          full.includes("persian gulf pro league") ||
+          (full.includes("iran") && full.includes("persian gulf")) ||
+          full.includes("afc champions league two") ||
+          full.includes("primera lpf") ||
+          full.includes("liga profesional de f") ||
+          (full.includes("argentina") && full.includes("liga profesional"))
+        );
+      };
       const tips = [];
       for (const f of fmData?.fixtures || []) {
+        if (!isAllowedTargetLeague(f.league?.name, f.league?.country)) continue;
         const hName = f.home?.name || "Home";
         const aName = f.away?.name || "Away";
         const o1 = Number(f.odds?.odd1 || 1.95);

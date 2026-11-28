@@ -1,5 +1,35 @@
 (() => {
-  const LEAGUES = window.MAMON_LEAGUES || [];
+  function isAllowedFourLeagues(mOrGame) {
+    if (!mOrGame) return false;
+    const text = [
+      mOrGame.leagueName,
+      typeof mOrGame.league === "string" ? mOrGame.league : mOrGame.league?.name,
+      mOrGame.league?.country,
+      mOrGame.leagueSlug,
+      mOrGame.slug,
+      mOrGame.name,
+      mOrGame.tournamentName,
+      mOrGame._tournamentName,
+      mOrGame.competitionName,
+      mOrGame.categoryName,
+      mOrGame.country,
+      mOrGame._countryName
+    ]
+      .filter(Boolean)
+      .join(" ")
+      .toLowerCase();
+    return (
+      ((text.includes("denmark") || text.includes("danish")) && (text.includes("first division") || text.includes("1st division") || text.includes("nordicbet"))) ||
+      text.includes("persian gulf pro league") ||
+      (text.includes("iran") && text.includes("persian gulf")) ||
+      text.includes("afc champions league two") ||
+      text.includes("primera lpf") ||
+      text.includes("liga profesional de f") ||
+      (text.includes("argentina") && text.includes("liga profesional"))
+    );
+  }
+
+  const LEAGUES = (window.MAMON_LEAGUES || []).filter(isAllowedFourLeagues);
   const DATA = window.MAMON_DATA || {};
   const RT = window.MAMON_REALTIME;
   const TEAMS = DATA.TEAMS || {};
@@ -164,6 +194,7 @@
 
   function isNcaaOrWomenMatch(mOrGame) {
     if (!mOrGame) return false;
+    if (!isAllowedFourLeagues(mOrGame)) return true;
     const hTeamName = mOrGame.homeTeamName || DATA?.TEAMS?.[mOrGame.home]?.name || "";
     const aTeamName = mOrGame.awayTeamName || DATA?.TEAMS?.[mOrGame.away]?.name || "";
 
@@ -509,6 +540,9 @@
       if (!resp.ok) return footyMetricsData;
       const res = await resp.json();
       if (res && (Array.isArray(res.fixtures) || Array.isArray(res.refereeAppointments))) {
+        if (Array.isArray(res.fixtures)) {
+          res.fixtures = res.fixtures.filter(isAllowedFourLeagues);
+        }
         footyMetricsData = res;
         if (RT?.enrichMatchWithFootyMetrics && Array.isArray(liveMatches)) {
           for (const m of liveMatches) {
@@ -3397,23 +3431,14 @@
   }
 
   const RUNIN_QUICK_LEAGUES = [
-    { code: "england", label: "Premier League", country: "England", flag: "🏴󠁧󠁢󠁥󠁮󠁧󠁿" },
-    { code: "spain", label: "La Liga", country: "Spain", flag: "🇪🇸" },
-    { code: "italy", label: "Serie A", country: "Italy", flag: "🇮🇹" },
-    { code: "germany", label: "Bundesliga", country: "Germany", flag: "🇩🇪" },
-    { code: "france", label: "Ligue 1", country: "France", flag: "🇫🇷" },
-    { code: "cleague", label: "Champions League", country: "Europe", flag: "🇪🇺" },
-    { code: "eleague", label: "Europa League", country: "Europe", flag: "🇪🇺" },
-    { code: "england2", label: "Championship", country: "England", flag: "🏴󠁧󠁢󠁥󠁮󠁧󠁿" },
-    { code: "netherlands", label: "Eredivisie", country: "Netherlands", flag: "🇳🇱" },
-    { code: "portugal", label: "Liga Portugal", country: "Portugal", flag: "🇵🇹" },
-    { code: "turkey", label: "Süper Lig", country: "Turkey", flag: "🇹🇷" },
-    { code: "belgium", label: "Pro League", country: "Belgium", flag: "🇧🇪" },
-    { code: "scotland", label: "Premiership", country: "Scotland", flag: "🏴󠁧󠁢󠁳󠁣󠁴󠁿" }
+    { code: "denmark2", label: "Denmark First Division", country: "Denmark", flag: "🇩🇰" },
+    { code: "iran", label: "Iran Persian Gulf Pro League", country: "Iran", flag: "🇮🇷" },
+    { code: "afc2", label: "AFC Champions League Two", country: "International", flag: "🌏" },
+    { code: "argentina", label: "Argentina Liga Profesional (LPF)", country: "Argentina", flag: "🇦🇷" }
   ];
 
   function resolveRuninStateForCode(code) {
-    const activeCode = String(code || "england").toLowerCase();
+    const activeCode = String(code || "denmark2").toLowerCase();
     let isLoadingThisLeague = runinLoadingCodes.has(activeCode);
     const cachedLive = runinLeagueCacheClient.get(activeCode) || RT?.getLeagueRuninCached?.(activeCode);
     const hasCachedRows = Boolean(cachedLive && Array.isArray(cachedLive.table) && cachedLive.table.length > 0);
@@ -3429,12 +3454,11 @@
       setTimeout(() => loadRuninLeague(activeCode, false), 0);
     }
 
-    const rtCatalog = RT?.getRuninCatalog?.();
+    const rtCatalog = (RT?.getRuninCatalog?.() || []).filter((l) => isAllowedFourLeagues({ leagueName: l.name, country: l.country }));
     const catalog =
-      (Array.isArray(runinCatalogClient) && runinCatalogClient.length > 0 ? runinCatalogClient : null) ||
-      (Array.isArray(rtCatalog) && rtCatalog.length > 0 ? rtCatalog : null) ||
-      (Array.isArray(leagueData?.leagues) && leagueData.leagues.length > 0 ? leagueData.leagues : null) ||
-      RUNIN_QUICK_LEAGUES.map((q) => ({ code: q.code, name: q.label, country: "", flag: q.flag }));
+      (Array.isArray(runinCatalogClient) && runinCatalogClient.length > 0 ? runinCatalogClient.filter((l) => isAllowedFourLeagues({ leagueName: l.name, country: l.country })) : null) ||
+      (rtCatalog.length > 0 ? rtCatalog : null) ||
+      RUNIN_QUICK_LEAGUES.map((q) => ({ code: q.code, name: q.label, country: q.country, flag: q.flag }));
 
     const quickMatch = RUNIN_QUICK_LEAGUES.find((q) => q.code === activeCode);
     const catMatch = catalog.find((l) => String(l.code || "").toLowerCase() === activeCode);
@@ -9274,6 +9298,9 @@
       if (res.ok) {
         const data = await res.json();
         if (data?.ok) {
+          for (const k of ["todayMismatchGames", "strongHomeMismatch", "strongAwayMismatch", "worstHomeMismatch", "worstAwayMismatch", "allGames", "completedToday"]) {
+            if (Array.isArray(data[k])) data[k] = data[k].filter(isAllowedFourLeagues);
+          }
           bookmakerScan = data;
           updatedScan = true;
           mergeBookmakerGamesIntoLiveMatches();

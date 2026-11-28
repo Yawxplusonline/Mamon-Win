@@ -7899,17 +7899,15 @@
   }
 
   function renderTipCard(tip, m) {
-    if (!tip || tip.consensusStatus !== "UNANIMOUS") return "";
+    if (!tip || !String(tip.consensusStatus || "").startsWith("UNANIMOUS")) return "";
     if (!isWinningLeagueMatch(m)) return "";
-    const oddVal = Number(tip.bookieOdd || tip.odd || 0);
     const lbl = `${tip.shortLabel || ""} ${tip.tipLabel || ""} ${tip.market || ""}`.toLowerCase();
     const isAllowedMarket =
       lbl.includes("o1.5") ||
       lbl.includes("over 1.5") ||
       lbl.includes("1x") ||
-      lbl.includes("x2") ||
-      lbl.includes("+0.5");
-    if (!isAllowedMarket || oddVal <= 0 || oddVal > 1.30) return "";
+      lbl.includes("x2");
+    if (!isAllowedMarket) return "";
     const highEv = Number(tip.evPct || 0) >= 5;
     const pd = tip.priceDrop;
     let dropBadgeHtml = "";

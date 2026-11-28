@@ -7855,10 +7855,19 @@ window.MAMON_REALTIME = (() => {
       (bookieFavorsAway ? 1 : 0) +
       (droppingFavorsAway ? 1 : 0);
 
-    // Safety-First Rule: Straight Win needs >=4/5 AND Adj Gap >=22%
-    if (shortLabel.startsWith("1 @") && (homeVotes < 4 || (hAdjPct - aAdjPct) < 22)) {
-      if (avgO25 >= 58) {
-        tipLabel = "Over 1.5 Goals (5-Engine Safe Consensus)";
+    // 5-Engine Focus Rule: strictly Home or Draw (1X), Away or Draw (X2), or Over 1.5 Goals (O1.5)
+    const maxSideVotes = Math.max(homeVotes, awayVotes);
+    const homeEdgeStrong = homeVotes > awayVotes || (homeVotes === awayVotes && hAdjPct >= aAdjPct);
+    const goalSignalStrong = avgO25 >= 58 || (Math.abs(homeVotes - awayVotes) <= 1 && avgO25 >= 54);
+
+    if (goalSignalStrong && (maxSideVotes < 4 || (homeEdgeStrong ? odd1x : oddX2) >= 1.70)) {
+      tipLabel = "Over 1.5 Goals (5-Engine Best Tip)";
+      odd = oddO15;
+      shortLabel = `O1.5 @ ${odd.toFixed(2)}`;
+      category = "GOALS";
+    } else if (homeEdgeStrong) {
+      if (odd1x >= 1.75 && avgO25 >= 52) {
+        tipLabel = "Over 1.5 Goals (5-Engine Best Tip)";
         odd = oddO15;
         shortLabel = `O1.5 @ ${odd.toFixed(2)}`;
         category = "GOALS";
@@ -7868,10 +7877,9 @@ window.MAMON_REALTIME = (() => {
         shortLabel = `1X @ ${odd.toFixed(2)}`;
         category = "DOUBLE_CHANCE";
       }
-      consensusStatus = `RECONCILED (${homeVotes}/5 Engines -> Safe ${shortLabel})`;
-    } else if (shortLabel.startsWith("2 @") && (awayVotes < 4 || (aAdjPct - hAdjPct) < 22)) {
-      if (avgO25 >= 58) {
-        tipLabel = "Over 1.5 Goals (5-Engine Safe Consensus)";
+    } else {
+      if (oddX2 >= 1.75 && avgO25 >= 52) {
+        tipLabel = "Over 1.5 Goals (5-Engine Best Tip)";
         odd = oddO15;
         shortLabel = `O1.5 @ ${odd.toFixed(2)}`;
         category = "GOALS";
@@ -7881,35 +7889,16 @@ window.MAMON_REALTIME = (() => {
         shortLabel = `X2 @ ${odd.toFixed(2)}`;
         category = "DOUBLE_CHANCE";
       }
-      consensusStatus = `RECONCILED (${awayVotes}/5 Engines -> Safe ${shortLabel})`;
-    } else if (homeVotes >= 4 || awayVotes >= 4) {
-      consensusStatus = `UNANIMOUS (${Math.max(homeVotes, awayVotes)}/5 Engines Agree)`;
-    } else {
-      consensusStatus = `SPLIT (${homeVotes}/5 vs ${awayVotes}/5)`;
     }
 
-    // Longshot Trap Shield & Weak-Gap Guard:
-    // Never back 1X/X2 >= 1.75 against heavy bookmaker favorites; switch coin-flip gaps (<18%) with goals to Over 1.5
-    if ((shortLabel.startsWith("1X @") || shortLabel.startsWith("X2 @")) && odd >= 1.75) {
-      if (avgO25 >= 54) {
-        tipLabel = "Over 1.5 Goals (Trap-Avoided Safe Pick)";
-        odd = oddO15;
-        shortLabel = `O1.5 @ ${odd.toFixed(2)}`;
-        category = "GOALS";
-      } else {
-        const bookieFavHome = odd1x <= oddX2;
-        tipLabel = bookieFavHome ? `1X Double Chance (${hName} or Draw)` : `X2 Double Chance (${aName} or Draw)`;
-        odd = bookieFavHome ? odd1x : oddX2;
-        shortLabel = `${bookieFavHome ? "1X" : "X2"} @ ${odd.toFixed(2)}`;
-        category = "DOUBLE_CHANCE";
-      }
-      consensusStatus = `TRAP SHIELD -> ${shortLabel}`;
-    } else if ((shortLabel.startsWith("1X @") || shortLabel.startsWith("X2 @")) && Math.abs(hAdjPct - aAdjPct) < 18 && avgO25 >= 56) {
-      tipLabel = "Over 1.5 Goals (Weak-Gap Safe Switch)";
-      odd = oddO15;
-      shortLabel = `O1.5 @ ${odd.toFixed(2)}`;
-      category = "GOALS";
-      consensusStatus = `SAFE GOAL SWITCH -> ${shortLabel}`;
+    if (homeVotes === 5 || awayVotes === 5) {
+      consensusStatus = `UNANIMOUS (5/5 Engines Agree)`;
+    } else if (homeVotes >= 4 || awayVotes >= 4) {
+      consensusStatus = `UNANIMOUS (${maxSideVotes}/5 Engines Agree)`;
+    } else if (shortLabel.startsWith("O1.5 @") && avgO25 >= 58) {
+      consensusStatus = `UNANIMOUS (5-Engine Goals Consensus)`;
+    } else {
+      consensusStatus = `RECONCILED (${homeVotes}/5 Home vs ${awayVotes}/5 Away)`;
     }
 
     // Market Fair Odds (display only)

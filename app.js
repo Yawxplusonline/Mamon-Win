@@ -8023,6 +8023,86 @@
     `;
   }
 
+  function renderUpcomingGamesView() {
+    const isUpcomingOnly = (m) => {
+      if (!m || !isWinningLeagueMatch(m)) return false;
+      if (isMatchTrulyLive(m) || isMatchAbandonedOrInterrupted(m)) return false;
+      const st = String(m.status || m.matchStatus || m.state || "").trim().toUpperCase();
+      if (m.isFinished || m.finished || m.isCompleted || ["FT", "AET", "PEN", "FINISHED", "ENDED", "3", "LIVE", "INPLAY", "1H", "2H", "HT"].includes(st)) return false;
+      return true;
+    };
+
+    const fmUpcoming = (footyMetricsData?.fixtures || []).map((f) => ({
+      id: f.id,
+      homeName: cleanTeamDisplayNameClient(f.home?.name || "Home"),
+      awayName: cleanTeamDisplayNameClient(f.away?.name || "Away"),
+      homeTeamName: cleanTeamDisplayNameClient(f.home?.name || "Home"),
+      awayTeamName: cleanTeamDisplayNameClient(f.away?.name || "Away"),
+      homeLogo: f.home?.logo || "",
+      awayLogo: f.away?.logo || "",
+      leagueName: f.league?.name || "Football",
+      league: f.league?.name || "Football",
+      country: f.league?.country || "International",
+      timestamp: f.timestamp ? Date.parse(f.timestamp) : Date.now(),
+      kickoffTime: f.timestamp ? new Date(f.timestamp).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "Upcoming",
+      displayTime: f.timestamp ? new Date(f.timestamp).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "Upcoming",
+      status: f.status || "SCHEDULED",
+      odds: f.odds || {},
+      fmIntel: f
+    }));
+
+    const rawUpcoming = deduplicateMatches([
+      ...getAllTodayGamesPool(),
+      ...liveMatches,
+      ...fmUpcoming
+    ]).filter(isUpcomingOnly);
+
+    const todayIso = getTodayIso();
+    if (!window.__seenUpcomingGames || window.__seenUpcomingGamesDate !== todayIso) {
+      window.__seenUpcomingGames = new Map();
+      window.__seenUpcomingGamesDate = todayIso;
+    }
+    for (const m of rawUpcoming) {
+      const k = String(m.id || `${m.homeTeamName || m.homeName || ""}-${m.awayTeamName || m.awayName || ""}`).toLowerCase();
+      window.__seenUpcomingGames.set(k, m);
+    }
+
+    const pool = Array.from(window.__seenUpcomingGames.values())
+      .filter(isUpcomingOnly)
+      .sort((a, b) => Number(a.timestamp || a.estimateStartTime || 0) - Number(b.timestamp || b.estimateStartTime || 0));
+
+    const cardsHtml = pool.map((m) => {
+      const tip = m.optaTip || (typeof RT?.computeOptaIntelTipForMatch === "function" ? RT.computeOptaIntelTipForMatch(m, footyMetricsData) : null);
+      return `
+        <div class="panel p-3 mb-3" style="border-left:4px solid var(--brand);">
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <b>${escapeHtml(m.homeName || m.homeTeamName || "Home")} vs ${escapeHtml(m.awayName || m.awayTeamName || "Away")}</b>
+            <span class="text-xs text-muted">${escapeHtml(m.country ? `${m.country} · ${m.leagueName || m.league}` : (m.leagueName || m.league || "Football"))} • 🕒 ${escapeHtml(m.kickoffTime || m.displayTime || "Upcoming")}</span>
+          </div>
+          ${tip ? `
+            <div style="font-size:14px;font-weight:700;margin-top:6px;color:var(--brand);">${escapeHtml(tip.fairOddsTip || `${tip.tipLabel} @ ${tip.bookieOdd || tip.odd}`)}</div>
+            <div class="text-xs mt-1">${escapeHtml(tip.consensusStatus || "")} • Conf ${tip.confidencePct || 0}% • EV ${tip.evPct >= 0 ? "+" : ""}${tip.evPct || 0}% • ${tip.votesForPick || 0}/5 Engines</div>
+          ` : `<div class="text-xs text-muted mt-1">Scheduled Upcoming Fixture</div>`}
+        </div>
+      `;
+    }).join("");
+
+    return `
+      <div class="hero-banner">
+        <div class="flex items-center gap-2 flex-wrap">
+          <span class="sure-pill-tag" style="background:#0284c7;color:#fff;">⏳ UPCOMING GAMES · ALLOWED LEAGUES ONLY</span>
+          <span class="sure-pill-tag">${pool.length} UPCOMING GAMES</span>
+        </div>
+        <h1 class="mt-2">Upcoming Games</h1>
+        <p>All upcoming (not-yet-started) fixtures from <strong>Denmark First Division</strong>, <strong>Iran Persian Gulf Pro League</strong>, <strong>AFC Champions League Two</strong>, and <strong>Argentina Primera LPF / Liga Profesional</strong>.</p>
+      </div>
+      ${pool.length === 0
+        ? `<div class="empty-state"><h3>No upcoming games right now</h3><p class="text-sm">No unplayed upcoming fixtures from the 4 configured leagues are currently scheduled.</p></div>`
+        : `${cardsHtml}${renderCountryGroupedLeagues(pool, false)}`
+      }
+    `;
+  }
+
   function renderMainContent() {
     const main = document.getElementById("mainContent");
     if (!main) return;

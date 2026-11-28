@@ -369,26 +369,40 @@ const server = http.createServer(async (req, res) => {
 
           const pModel1X = pModel1 + pModelX;
           const pModelX2 = pModelX + pModel2;
+          const hO25 = Number(f.home?.over25 ?? f.over25 ?? 55);
+          const aO25 = Number(f.away?.over25 ?? f.over25 ?? 55);
+          const avgO25 = (hO25 + aO25) / 2;
+          const pModelO15 = Math.max(0.55, Math.min(0.92, 0.54 + (avgO25 / 100) * 0.42));
+          const oO15 = Number(f.odds?.over15 || 1.28);
 
-          // Select stronger Double Chance side
-          const use1X = pModel1X >= pModelX2;
-          let market = use1X ? "1X" : "X2";
-          let odd = Number((use1X ? o1x : oX2).toFixed(2));
-          let pModel = use1X ? pModel1X : pModelX2;
-          let tipLabel = use1X ? `1X Double Chance (${hName} or Draw)` : `X2 Double Chance (${aName} or Draw)`;
-          let shortLabel = `${market} @ ${odd.toFixed(2)}`;
-          let fairOdd = Number((1 / pModel).toFixed(2));
-          let evPct = Number((((pModel * odd) - 1) * 100).toFixed(1));
-          let confidencePct = Math.round(pModel * 100);
+          // Select best pick strictly among Home or Draw (1X), Away or Draw (X2), and Over 1.5 Goals (O1.5)
+          const candidates = [
+            { market: "1X", odd: Number(o1x.toFixed(2)), pModel: pModel1X, tipLabel: `1X Double Chance (${hName} or Draw)` },
+            { market: "X2", odd: Number(oX2.toFixed(2)), pModel: pModelX2, tipLabel: `X2 Double Chance (${aName} or Draw)` },
+            { market: "O1.5", odd: Number(oO15.toFixed(2)), pModel: pModelO15, tipLabel: "Over 1.5 Goals" }
+          ].map((c) => ({
+            ...c,
+            fairOdd: Number((1 / c.pModel).toFixed(2)),
+            evPct: Number((((c.pModel * c.odd) - 1) * 100).toFixed(1)),
+            confidencePct: Math.round(c.pModel * 100)
+          })).sort((a, b) => (b.evPct - a.evPct) || (b.confidencePct - a.confidencePct));
 
-          // 3. Tier Classification (strictly <= 1.30 safe Double Chance / +0.5 markets)
+          const bestCand = candidates[0];
+          const market = bestCand.market;
+          const odd = bestCand.odd;
+          const pModel = bestCand.pModel;
+          const tipLabel = bestCand.tipLabel;
+          const shortLabel = `${market} @ ${odd.toFixed(2)}`;
+          const fairOdd = bestCand.fairOdd;
+          const evPct = bestCand.evPct;
+          const confidencePct = bestCand.confidencePct;
+
+          // 3. Tier Classification (1X, X2, O1.5 best tips)
           let tier = "FILTERED";
-          if (odd <= 1.30 && odd >= 1.05 && evPct >= 0.0) {
-            if (confidencePct >= 76 && evPct >= 2.5) {
-              tier = "TOP_PICK";
-            } else if (confidencePct >= 72) {
-              tier = "LEAN";
-            }
+          if (confidencePct >= 76 && odd >= 1.15 && odd <= 1.65 && evPct >= 2.5) {
+            tier = "TOP_PICK";
+          } else if (confidencePct >= 72 && odd >= 1.12 && odd <= 1.65 && evPct >= 0.0) {
+            tier = "LEAN";
           }
 
           const priceDrop = classifyPriceDrop(`${f.id}:${market}`, odd, tier, evPct);

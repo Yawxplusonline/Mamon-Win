@@ -47,6 +47,38 @@ const WINNING_LEAGUES = [
     flag: "🌍",
     order: 6,
     aliases: ["africa cup of nations", "african cup of nations", "afcon"]
+  },
+  {
+    key: "caf_confederation_cup",
+    name: "CAF Confederation Cup",
+    country: "Africa",
+    flag: "🌍",
+    order: 7,
+    aliases: ["caf confederation cup", "confederation cup"]
+  },
+  {
+    key: "morocco_league",
+    name: "Morocco Botola Pro",
+    country: "Morocco",
+    flag: "🇲🇦",
+    order: 8,
+    aliases: ["morocco", "botola"]
+  },
+  {
+    key: "south_africa_league",
+    name: "South Africa Premier League",
+    country: "South Africa",
+    flag: "🇿🇦",
+    order: 9,
+    aliases: ["south africa", "south african", "betway premiership", "psl"]
+  },
+  {
+    key: "ethiopia_league",
+    name: "Ethiopia Premier League",
+    country: "Ethiopia",
+    flag: "🇪🇹",
+    order: 10,
+    aliases: ["ethiopia", "ethiopian"]
   }
 ];
 
@@ -65,6 +97,14 @@ function matchWinningLeague(leagueName = "", countryName = "") {
       if (full.includes("ghana") && full.includes("premier league")) return lg;
     } else if (lg.key === "africa_cup_of_nations") {
       if (full.includes("africa cup of nations") || full.includes("african cup of nations") || /\bafcon\b/.test(full)) return lg;
+    } else if (lg.key === "caf_confederation_cup") {
+      if (full.includes("caf confederation") || (full.includes("caf") && full.includes("confederation cup"))) return lg;
+    } else if (lg.key === "morocco_league") {
+      if (full.includes("morocco") || full.includes("botola")) return lg;
+    } else if (lg.key === "south_africa_league") {
+      if (full.includes("south africa") || full.includes("south african") || full.includes("betway premiership")) return lg;
+    } else if (lg.key === "ethiopia_league") {
+      if (full.includes("ethiopia") || full.includes("ethiopian")) return lg;
     }
   }
   return null;

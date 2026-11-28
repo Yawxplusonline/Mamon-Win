@@ -29,7 +29,16 @@
       (text.includes("ghana") && text.includes("premier league")) ||
       text.includes("africa cup of nations") ||
       text.includes("african cup of nations") ||
-      /\bafcon\b/.test(text)
+      /\bafcon\b/.test(text) ||
+      text.includes("caf confederation") ||
+      (text.includes("caf") && text.includes("confederation cup")) ||
+      text.includes("morocco") ||
+      text.includes("botola") ||
+      text.includes("south africa") ||
+      text.includes("south african") ||
+      text.includes("betway premiership") ||
+      text.includes("ethiopia") ||
+      text.includes("ethiopian")
     );
   }
 
@@ -3439,7 +3448,11 @@
     { code: "afc2", label: "AFC Champions League Two", country: "International", flag: "🌏" },
     { code: "argentina", label: "Argentina Liga Profesional (LPF)", country: "Argentina", flag: "🇦🇷" },
     { code: "ghana", label: "Ghana Premier League", country: "Ghana", flag: "🇬🇭" },
-    { code: "afcon", label: "Africa Cup of Nations (AFCON)", country: "Africa", flag: "🌍" }
+    { code: "afcon", label: "Africa Cup of Nations (AFCON)", country: "Africa", flag: "🌍" },
+    { code: "cafcc", label: "CAF Confederation Cup", country: "Africa", flag: "🌍" },
+    { code: "morocco", label: "Morocco League (Botola Pro)", country: "Morocco", flag: "🇲🇦" },
+    { code: "southafrica", label: "South African League (PSL)", country: "South Africa", flag: "🇿🇦" },
+    { code: "ethiopia", label: "Ethiopia League", country: "Ethiopia", flag: "🇪🇹" }
   ];
 
   function resolveRuninStateForCode(code) {
@@ -7966,7 +7979,16 @@
       (full.includes("ghana") && full.includes("premier league")) ||
       full.includes("africa cup of nations") ||
       full.includes("african cup of nations") ||
-      /\bafcon\b/.test(full)
+      /\bafcon\b/.test(full) ||
+      full.includes("caf confederation") ||
+      (full.includes("caf") && full.includes("confederation cup")) ||
+      full.includes("morocco") ||
+      full.includes("botola") ||
+      full.includes("south africa") ||
+      full.includes("south african") ||
+      full.includes("betway premiership") ||
+      full.includes("ethiopia") ||
+      full.includes("ethiopian")
     );
   }
 

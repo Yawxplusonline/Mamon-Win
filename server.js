@@ -335,7 +335,16 @@ const server = http.createServer(async (req, res) => {
             (full.includes("ghana") && full.includes("premier league")) ||
             full.includes("africa cup of nations") ||
             full.includes("african cup of nations") ||
-            /\bafcon\b/.test(full)
+            /\bafcon\b/.test(full) ||
+            full.includes("caf confederation") ||
+            (full.includes("caf") && full.includes("confederation cup")) ||
+            full.includes("morocco") ||
+            full.includes("botola") ||
+            full.includes("south africa") ||
+            full.includes("south african") ||
+            full.includes("betway premiership") ||
+            full.includes("ethiopia") ||
+            full.includes("ethiopian")
           );
         };
 
@@ -549,7 +558,16 @@ const server = http.createServer(async (req, res) => {
           (full.includes("ghana") && full.includes("premier league")) ||
           full.includes("africa cup of nations") ||
           full.includes("african cup of nations") ||
-          /\bafcon\b/.test(full)
+          /\bafcon\b/.test(full) ||
+          full.includes("caf confederation") ||
+          (full.includes("caf") && full.includes("confederation cup")) ||
+          full.includes("morocco") ||
+          full.includes("botola") ||
+          full.includes("south africa") ||
+          full.includes("south african") ||
+          full.includes("betway premiership") ||
+          full.includes("ethiopia") ||
+          full.includes("ethiopian")
         );
       };
       const tips = [];

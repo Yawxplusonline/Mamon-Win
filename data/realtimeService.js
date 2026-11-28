@@ -4,14 +4,18 @@ window.MAMON_REALTIME = (() => {
   const LEAGUES = window.MAMON_LEAGUES || [];
   const leagueBySlug = new Map(LEAGUES.map((l) => [l.slug, l]));
 
-  // ESPN League Code <-> MAMON League Slug map (strictly 6 allowed leagues)
+  // ESPN League Code <-> MAMON League Slug map (strictly 10 allowed leagues)
   const ESPN_LEAGUES = [
     { code: "den.2", slug: "denmark-first-division", name: "Denmark First Division (NordicBet Liga)", country: "Denmark", priority: 1 },
     { code: "irn.1", slug: "iran-persian-gulf-pro-league", name: "Iran Persian Gulf Pro League", country: "Iran", priority: 2 },
     { code: "afc.cup", slug: "afc-champions-league-two", name: "AFC Champions League Two", country: "International", priority: 3 },
     { code: "arg.1", slug: "argentina-liga-profesional", name: "Argentina Primera LPF / Liga Profesional", country: "Argentina", priority: 4 },
     { code: "gha.1", slug: "ghana-premier-league", name: "Ghana Premier League", country: "Ghana", priority: 5 },
-    { code: "caf.nations", slug: "africa-cup-of-nations", name: "Africa Cup of Nations (AFCON)", country: "Africa", priority: 6 }
+    { code: "caf.nations", slug: "africa-cup-of-nations", name: "Africa Cup of Nations (AFCON)", country: "Africa", priority: 6 },
+    { code: "caf.confed", slug: "caf-confederation-cup", name: "CAF Confederation Cup", country: "Africa", priority: 7 },
+    { code: "mar.1", slug: "morocco-botola-pro", name: "Morocco League (Botola Pro)", country: "Morocco", priority: 8 },
+    { code: "rsa.1", slug: "south-africa-premier-league", name: "South African League (PSL)", country: "South Africa", priority: 9 },
+    { code: "eth.1", slug: "ethiopia-premier-league", name: "Ethiopia League", country: "Ethiopia", priority: 10 }
   ];
 
   const codeToMeta = new Map(ESPN_LEAGUES.map((x) => [x.code, x]));
@@ -83,7 +87,16 @@ window.MAMON_REALTIME = (() => {
       (text.includes("ghana") && text.includes("premier league")) ||
       text.includes("africa cup of nations") ||
       text.includes("african cup of nations") ||
-      /\bafcon\b/.test(text);
+      /\bafcon\b/.test(text) ||
+      text.includes("caf confederation") ||
+      (text.includes("caf") && text.includes("confederation cup")) ||
+      text.includes("morocco") ||
+      text.includes("botola") ||
+      text.includes("south africa") ||
+      text.includes("south african") ||
+      text.includes("betway premiership") ||
+      text.includes("ethiopia") ||
+      text.includes("ethiopian");
     if (!isAllowed) return true;
 
     const banned = [
@@ -174,7 +187,11 @@ window.MAMON_REALTIME = (() => {
     { code: "afc2", espnCode: "afc.cup", mamonSlug: "afc-champions-league-two", name: "AFC Champions League Two", country: "International", flag: "🌏" },
     { code: "argentina", espnCode: "arg.1", mamonSlug: "argentina-liga-profesional", name: "Argentina Primera LPF / Liga Profesional", country: "Argentina", flag: "🇦🇷" },
     { code: "ghana", espnCode: "gha.1", mamonSlug: "ghana-premier-league", name: "Ghana Premier League", country: "Ghana", flag: "🇬🇭" },
-    { code: "afcon", espnCode: "caf.nations", mamonSlug: "africa-cup-of-nations", name: "Africa Cup of Nations (AFCON)", country: "Africa", flag: "🌍" }
+    { code: "afcon", espnCode: "caf.nations", mamonSlug: "africa-cup-of-nations", name: "Africa Cup of Nations (AFCON)", country: "Africa", flag: "🌍" },
+    { code: "cafcc", espnCode: "caf.confed", mamonSlug: "caf-confederation-cup", name: "CAF Confederation Cup", country: "Africa", flag: "🌍" },
+    { code: "morocco", espnCode: "mar.1", mamonSlug: "morocco-botola-pro", name: "Morocco League (Botola Pro)", country: "Morocco", flag: "🇲🇦" },
+    { code: "southafrica", espnCode: "rsa.1", mamonSlug: "south-africa-premier-league", name: "South African League (PSL)", country: "South Africa", flag: "🇿🇦" },
+    { code: "ethiopia", espnCode: "eth.1", mamonSlug: "ethiopia-premier-league", name: "Ethiopia League", country: "Ethiopia", flag: "🇪🇹" }
   ];
   const runinLeagueCache = new Map();
   const runinTeamsMap = new Map();

@@ -5512,7 +5512,7 @@
           <div class="flex items-center justify-between gap-2 flex-wrap">
             <div class="flex items-center gap-2 flex-wrap">
               <span class="sure-pill-tag" style="background:#059669;color:#fff;font-weight:800;">🏆 WINNING-ONLY FOCUS MODE</span>
-              <span class="text-xs font-bold text-text">System focused strictly on Strong PPG &amp; Trap Shield across the 4 allowed leagues</span>
+              <span class="text-xs font-bold text-text">System focused strictly on Strong PPG &amp; Trap Shield across the 10 allowed leagues</span>
             </div>
           </div>
           <div class="grid gap-2 mt-2.5" style="grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));">
@@ -8010,9 +8010,8 @@
     }
     const pool = sortMatchesInOrder(Array.from(window.__seenWinningLeagueFixtures.values()));
 
-    const RT = window.AMGRealtime || {};
     const withTips = pool.map((m) => {
-      const tip = m.optaTip || (typeof RT.computeOptaIntelTipForMatch === "function" ? RT.computeOptaIntelTipForMatch(m, footyMetricsData) : null);
+      const tip = m.optaTip || (typeof RT?.computeOptaIntelTipForMatch === "function" ? RT.computeOptaIntelTipForMatch(m, footyMetricsData) : null);
       return { m, tip };
     }).sort((a, b) => Number(b.tip?.evPct ?? -999) - Number(a.tip?.evPct ?? -999));
 
@@ -8034,14 +8033,14 @@
     return `
       <div class="hero-banner">
         <div class="flex items-center gap-2 flex-wrap">
-          <span class="sure-pill-tag" style="background:#059669;color:#fff;">🏆 WINNING LEAGUE · 100% HISTORICAL WIN RATE LEAGUES</span>
+          <span class="sure-pill-tag" style="background:#059669;color:#fff;">🏆 WINNING LEAGUE · 10 ALLOWED LEAGUES</span>
           <span class="sure-pill-tag">${pool.length} MATCHES TODAY</span>
         </div>
         <h1 class="mt-2">Winning League (${escapeHtml(getTodayIso())})</h1>
-        <p>Matches from your top winning leagues: <strong>Denmark First Division</strong>, <strong>Iran Persian Gulf Pro League</strong>, <strong>AFC Champions League Two</strong>, and <strong>Argentina Primera LPF / Liga Profesional</strong>.</p>
+        <p>Matches from your 10 allowed leagues: <strong>Denmark First Division</strong>, <strong>Iran Persian Gulf Pro League</strong>, <strong>AFC Champions League Two</strong>, <strong>Argentina Primera LPF / Liga Profesional</strong>, <strong>Ghana Premier League</strong>, <strong>Africa Cup of Nations (AFCON)</strong>, <strong>CAF Confederation Cup</strong>, <strong>Morocco League</strong>, <strong>South African League</strong>, and <strong>Ethiopia League</strong>.</p>
       </div>
       ${pool.length === 0
-        ? `<div class="empty-state"><h3>No matches scheduled today in these Winning Leagues</h3><p class="text-sm">Check back when fixtures from Denmark First Division, Iran Persian Gulf Pro League, AFC Champions League Two, or Argentina Primera LPF are on today's slate.</p></div>`
+        ? `<div class="empty-state"><h3>No matches scheduled today in these Winning Leagues</h3><p class="text-sm">Check back when fixtures from your 10 allowed leagues are on today's slate.</p></div>`
         : `${tipsHtml}${renderCountryGroupedLeagues(pool, false)}`
       }
     `;
@@ -8132,10 +8131,10 @@
           <span class="sure-pill-tag">${pool.length} NEXT-DAY GAMES</span>
         </div>
         <h1 class="mt-2">Upcoming Games (Next Day)</h1>
-        <p>Games scheduled for tomorrow and upcoming days (strictly after ${escapeHtml(todayIso)}) from <strong>Denmark First Division</strong>, <strong>Iran Persian Gulf Pro League</strong>, <strong>AFC Champions League Two</strong>, and <strong>Argentina Primera LPF / Liga Profesional</strong>. Today's matches live in the <strong>Today</strong> section.</p>
+        <p>Games scheduled for tomorrow and upcoming days (strictly after ${escapeHtml(todayIso)}) from your <strong>10 allowed leagues</strong> (Denmark First Division, Iran Persian Gulf Pro League, AFC Champions League Two, Argentina Primera LPF, Ghana Premier League, AFCON, CAF Confederation Cup, Morocco, South Africa, Ethiopia). Today's matches live in the <strong>Today</strong> section.</p>
       </div>
       ${pool.length === 0
-        ? `<div class="empty-state"><h3>No next-day games published yet</h3><p class="text-sm">Today's fixtures are in the <strong>Today</strong> section. Tomorrow's fixtures from the 4 configured leagues will appear here automatically as soon as they are released.</p></div>`
+        ? `<div class="empty-state"><h3>No next-day games published yet</h3><p class="text-sm">Today's fixtures are in the <strong>Today</strong> section. Tomorrow's fixtures from the 10 allowed leagues will appear here automatically as soon as they are released.</p></div>`
         : `${cardsHtml}${renderCountryGroupedLeagues(pool, false)}`
       }
     `;

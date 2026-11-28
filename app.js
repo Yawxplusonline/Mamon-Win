@@ -7415,7 +7415,16 @@
       }
     }
 
-    return sortMatchesInOrder(deduplicateMatches(combined));
+    const deduped = deduplicateMatches(combined);
+    if (!window.__seenTodayFixtures || window.__seenTodayFixturesDate !== todayIso) {
+      window.__seenTodayFixtures = new Map();
+      window.__seenTodayFixturesDate = todayIso;
+    }
+    for (const m of deduped) {
+      const k = String(m.id || `${m.homeTeamName || m.homeName || ""}-${m.awayTeamName || m.awayName || ""}`).toLowerCase();
+      window.__seenTodayFixtures.set(k, m);
+    }
+    return sortMatchesInOrder(Array.from(window.__seenTodayFixtures.values()));
   }
 
   function renderHomeTodayGamesSection() {

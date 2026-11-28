@@ -450,7 +450,7 @@
       active2hTodayFilter: "ALL", // ALL | COMBO | HT_DRAW | HIGH_2H | LIVE_NOW
       active2hTodaySort: "SCORE", // SCORE | TIME
       active2hSearch: "",
-      activeRuninLeague: "england",
+      activeRuninLeague: "denmark2",
       activeRuninSport: "football",
       activeRuninSportLeague: "ALL",
       activeRuninFilter: "ALL", // ALL | FAVORABLE | TOUGH | STRONG_PPG_EASY | STRONG_PPG
@@ -752,7 +752,7 @@
   }
 
   async function loadRuninLeague(leagueCode, force = false) {
-    const code = String(leagueCode || state.activeRuninLeague || "england").toLowerCase();
+    const code = String(leagueCode || state.activeRuninLeague || "denmark2").toLowerCase();
     state.activeRuninLeague = code;
     if (force) {
       runinAttemptedCodes.delete(code);
@@ -1075,7 +1075,7 @@
     renderHeaderState();
     renderSubnav();
     if (route === "/run-in") {
-      loadRuninLeague(state.activeRuninLeague || "england");
+      loadRuninLeague(state.activeRuninLeague || "denmark2");
     }
 
     // Completely non-blocking asynchronous route rendering:
@@ -4043,7 +4043,7 @@
     let multiData = null;
 
     if (isFootball) {
-      const resolved = resolveRuninStateForCode(state.activeRuninLeague || "england");
+      const resolved = resolveRuninStateForCode(state.activeRuninLeague || "denmark2");
       activeCode = resolved.activeCode;
       isLoadingThisLeague = resolved.isLoadingThisLeague;
       leagueData = resolved.leagueData;
@@ -5399,7 +5399,7 @@
     let leagueMeta = { name: spMeta.label, country: "", flag: spMeta.icon };
 
     if (isFootball) {
-      const resolved = resolveRuninStateForCode(state.activeRuninLeague || "england");
+      const resolved = resolveRuninStateForCode(state.activeRuninLeague || "denmark2");
       activeCode = resolved.activeCode;
       isLoadingThisLeague = resolved.isLoadingThisLeague;
       leagueData = resolved.leagueData;
@@ -9507,7 +9507,7 @@
       saveState();
       scheduleUiUpdate(() => {
         if (spKey === "football") {
-          loadRuninLeague(state.activeRuninLeague || "england", false);
+          loadRuninLeague(state.activeRuninLeague || "denmark2", false);
         } else if (!bookmakerScan) {
           syncBookmakerMismatchFeed(false, false);
         }
@@ -9534,7 +9534,7 @@
     if (e.target.closest("[data-runin-refresh]")) {
       scheduleUiUpdate(() => {
         if ((state.activeRuninSport || "football") === "football") {
-          const activeCode = state.activeRuninLeague || "england";
+          const activeCode = state.activeRuninLeague || "denmark2";
           runinAttemptedCodes.delete(activeCode);
           runinLoadingCodes.delete(activeCode);
           loadRuninLeague(activeCode, true);
@@ -10130,7 +10130,7 @@
     lastNavigatedHash = null;
     state.route = getRouteFromHash();
     if (state.route === "/run-in") {
-      loadRuninLeague(state.activeRuninLeague || "england");
+      loadRuninLeague(state.activeRuninLeague || "denmark2");
     }
     renderAll();
   });
@@ -10224,7 +10224,7 @@
             sseRefreshTimers.bookmakers = setTimeout(() => { syncBookmakerMismatchFeed(false, false); }, 1000);
           } else if (msg.source === "runin") {
             if (state.route === "/run-in") {
-              loadRuninLeague(state.activeRuninLeague || "england");
+              loadRuninLeague(state.activeRuninLeague || "denmark2");
             }
           } else if (msg.source === "footymetrics") {
             loadFootyMetricsIntelligence(false);
@@ -10267,7 +10267,7 @@
     syncRealtimeFeed(true);
     syncBookmakerMismatchFeed(true, false);
     if (state.route === "/run-in") {
-      loadRuninLeague(state.activeRuninLeague || "england");
+      loadRuninLeague(state.activeRuninLeague || "denmark2");
     }
   });
 
@@ -10378,7 +10378,7 @@
     state.route = "/";
   }
   if (state.route === "/run-in") {
-    loadRuninLeague(state.activeRuninLeague || "england");
+    loadRuninLeague(state.activeRuninLeague || "denmark2");
   }
   renderAll();
   connectMissionStream();

@@ -12,49 +12,13 @@ try {
 const UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
 
 const SOCCERSTATS_LEAGUES = [
-  { code: "england", espnCode: "eng.1", mamonSlug: "england-premier-league", name: "English Premier League", country: "England", flag: "🏴󠁧󠁢󠁥󠁮󠁧󠁿", path: "england/premier-league/england", priority: 1 },
-  { code: "spain", espnCode: "esp.1", mamonSlug: "spain-la-liga", name: "Spanish La Liga", country: "Spain", flag: "🇪🇸", path: "spain/laliga/spain", priority: 2 },
-  { code: "italy", espnCode: "ita.1", mamonSlug: "italy-serie-a", name: "Italian Serie A", country: "Italy", flag: "🇮🇹", path: "italy/serie-a/italy", priority: 3 },
-  { code: "germany", espnCode: "ger.1", mamonSlug: "germany-bundesliga", name: "German Bundesliga", country: "Germany", flag: "🇩🇪", path: "germany/bundesliga/germany", priority: 4 },
-  { code: "france", espnCode: "fra.1", mamonSlug: "france-ligue-1", name: "French Ligue 1", country: "France", flag: "🇫🇷", path: "france/ligue-1/france", priority: 5 },
-  { code: "cleague", espnCode: "uefa.champions", mamonSlug: "uefa-champions-league", name: "UEFA Champions League", country: "Europe", flag: "🇪🇺", path: "uefa/champions-league/cleague", priority: 6 },
-  { code: "eleague", espnCode: "uefa.europa", mamonSlug: "uefa-europa-league", name: "UEFA Europa League", country: "Europe", flag: "🇪🇺", path: "uefa/europa-league/eleague", priority: 7 },
-  { code: "cfleague", espnCode: "uefa.europa.conf", mamonSlug: "uefa-conference-league", name: "UEFA Conference League", country: "Europe", flag: "🇪🇺", path: "uefa/conference-league/cfleague", priority: 8 },
-  { code: "netherlands", espnCode: "ned.1", mamonSlug: "netherlands-eredivisie", name: "Dutch Eredivisie", country: "Netherlands", flag: "🇳🇱", path: "netherlands/eredivisie/netherlands", priority: 9 },
-  { code: "portugal", espnCode: "por.1", mamonSlug: "portugal-primeira-liga", name: "Portuguese Primeira Liga", country: "Portugal", flag: "🇵🇹", path: "portugal/liga-portugal/portugal", priority: 10 },
-  { code: "turkey", espnCode: "tur.1", mamonSlug: "turkey-super-lig", name: "Turkish Süper Lig", country: "Turkey", flag: "🇹🇷", path: "turkey/super-lig/turkey", priority: 11 },
-  { code: "belgium", espnCode: "bel.1", mamonSlug: "belgium-first-division-a", name: "Belgian Pro League", country: "Belgium", flag: "🇧🇪", path: "belgium/pro-league/belgium", priority: 12 },
-  { code: "scotland", espnCode: "sco.1", mamonSlug: "scotland-premiership", name: "Scottish Premiership", country: "Scotland", flag: "🏴󠁧󠁢󠁳󠁣󠁴󠁿", path: "scotland/premiership/scotland", priority: 13 },
-  { code: "england2", espnCode: "eng.2", mamonSlug: "england-championship", name: "English Championship", country: "England", flag: "🏴󠁧󠁢󠁥󠁮󠁧󠁿", path: "england/championship/england2", priority: 14 },
-  { code: "germany2", espnCode: "ger.2", mamonSlug: "germany-2-bundesliga", name: "German 2. Bundesliga", country: "Germany", flag: "🇩🇪", path: "germany/2-bundesliga/germany2", priority: 15 },
-  { code: "spain2", espnCode: "esp.2", mamonSlug: "spain-segunda-division", name: "Spanish LaLiga 2", country: "Spain", flag: "🇪🇸", path: "spain/laliga2/spain2", priority: 16 },
-  { code: "italy2", espnCode: "ita.2", mamonSlug: "italy-serie-b", name: "Italian Serie B", country: "Italy", flag: "🇮🇹", path: "italy/serie-b/italy2", priority: 17 },
-  { code: "france2", espnCode: "fra.2", mamonSlug: "france-ligue-2", name: "French Ligue 2", country: "France", flag: "🇫🇷", path: "france/ligue-2/france2", priority: 18 },
-  { code: "brazil", espnCode: "bra.1", mamonSlug: "brazil-serie-a", name: "Brazilian Serie A", country: "Brazil", flag: "🇧🇷", path: "brazil/serie-a/brazil", priority: 19 },
-  { code: "argentina", espnCode: "arg.1", mamonSlug: "argentina-liga-profesional", name: "Argentine Liga Profesional", country: "Argentina", flag: "🇦🇷", path: "argentina/liga-profesional/argentina", priority: 20 },
-  { code: "england3", espnCode: "eng.3", mamonSlug: "england-league-one", name: "English League One", country: "England", flag: "🏴󠁧󠁢󠁥󠁮󠁧󠁿", path: "england/league-one/england3", priority: 21 },
-  { code: "england4", espnCode: "eng.4", mamonSlug: "england-league-two", name: "English League Two", country: "England", flag: "🏴󠁧󠁢󠁥󠁮󠁧󠁿", path: "england/league-two/england4", priority: 22 },
-  { code: "england5", espnCode: "eng.5", mamonSlug: "england-national-league", name: "English National League", country: "England", flag: "🏴󠁧󠁢󠁥󠁮󠁧󠁿", path: "england/national-league/england5", priority: 23 },
-  { code: "netherlands2", espnCode: "ned.2", mamonSlug: "netherlands-eerste-divisie", name: "Eerste Divisie", country: "Netherlands", flag: "🇳🇱", path: "netherlands/eerste-divisie/netherlands2", priority: 24 },
-  { code: "portugal2", espnCode: "por.2", mamonSlug: "portugal-liga-2", name: "Liga Portugal 2", country: "Portugal", flag: "🇵🇹", path: "portugal/liga-portugal-2/portugal2", priority: 25 },
-  { code: "scotland2", espnCode: "sco.2", mamonSlug: "scotland-championship", name: "Scottish Championship", country: "Scotland", flag: "🏴󠁧󠁢󠁳󠁣󠁴󠁿", path: "scotland/championship/scotland2", priority: 26 },
-  { code: "austria", espnCode: "aut.1", mamonSlug: "austria-bundesliga", name: "Austrian Bundesliga", country: "Austria", flag: "🇦🇹", path: "austria/bundesliga/austria", priority: 27 },
-  { code: "switzerland", espnCode: "sui.1", mamonSlug: "switzerland-super-league", name: "Swiss Super League", country: "Switzerland", flag: "🇨🇭", path: "switzerland/super-league/switzerland", priority: 28 },
-  { code: "denmark", espnCode: "den.1", mamonSlug: "denmark-superligaen", name: "Superligaen", country: "Denmark", flag: "🇩🇰", path: "denmark/superligaen/denmark", priority: 29 },
-  { code: "greece", espnCode: "gre.1", mamonSlug: "greece-super-league", name: "Super League Greece", country: "Greece", flag: "🇬🇷", path: "greece/super-league/greece", priority: 30 },
-  { code: "norway", espnCode: "nor.1", mamonSlug: "norway-eliteserien", name: "Eliteserien", country: "Norway", flag: "🇳🇴", path: "norway/eliteserien/norway", priority: 31 },
-  { code: "sweden", espnCode: "swe.1", mamonSlug: "sweden-allsvenskan", name: "Allsvenskan", country: "Sweden", flag: "🇸🇪", path: "sweden/allsvenskan/sweden", priority: 32 },
-  { code: "poland", espnCode: "pol.1", mamonSlug: "poland-ekstraklasa", name: "Ekstraklasa", country: "Poland", flag: "🇵🇱", path: "poland/ekstraklasa/poland", priority: 33 },
-  { code: "czechrepublic", espnCode: "cze.1", mamonSlug: "czech-first-league", name: "Czech 1. Liga", country: "Czech Republic", flag: "🇨🇿", path: "czechrepublic/1-liga/czechrepublic", priority: 34 },
-  { code: "russia", espnCode: "rus.1", mamonSlug: "russia-premier-league", name: "Russian Premier League", country: "Russia", flag: "🇷🇺", path: "russia/premier-league/russia", priority: 35 },
-  { code: "ukraine", espnCode: "ukr.1", mamonSlug: "ukraine-premier-league", name: "Ukrainian Premier League", country: "Ukraine", flag: "🇺🇦", path: "ukraine/premier-league/ukraine", priority: 36 },
-  { code: "japan", espnCode: "jpn.1", mamonSlug: "japan-j1-league", name: "J1 League", country: "Japan", flag: "🇯🇵", path: "japan/j1-league/japan", priority: 37 },
-  { code: "southkorea", espnCode: "kor.1", mamonSlug: "south-korea-k-league-1", name: "K League 1", country: "South Korea", flag: "🇰🇷", path: "southkorea/k-league-1/southkorea", priority: 38 },
-  { code: "australia", espnCode: "aus.1", mamonSlug: "australia-a-league", name: "A-League", country: "Australia", flag: "🇦🇺", path: "australia/a-league/australia", priority: 39 },
-  { code: "finland", espnCode: "fin.1", mamonSlug: "finland-veikkausliiga", name: "Veikkausliiga", country: "Finland", flag: "🇫🇮", path: "finland/veikkausliiga/finland", priority: 40 }
+  { code: "denmark2", espnCode: "den.2", mamonSlug: "denmark-first-division", name: "Denmark First Division (NordicBet Liga)", country: "Denmark", flag: "🇩🇰", path: "denmark/1st-division/denmark2", priority: 1 },
+  { code: "iran", espnCode: "irn.1", mamonSlug: "iran-persian-gulf-pro-league", name: "Iran Persian Gulf Pro League", country: "Iran", flag: "🇮🇷", path: "iran/pro-league/iran", priority: 2 },
+  { code: "afc2", espnCode: "afc.cup", mamonSlug: "afc-champions-league-two", name: "AFC Champions League Two", country: "International", flag: "🌏", path: "international/afc-cup/afc2", priority: 3 },
+  { code: "argentina", espnCode: "arg.1", mamonSlug: "argentina-liga-profesional", name: "Argentina Primera LPF / Liga Profesional", country: "Argentina", flag: "🇦🇷", path: "argentina/liga-profesional/argentina", priority: 4 }
 ];
 
-const CORE_TOP_CODES = SOCCERSTATS_LEAGUES.slice(0, 12).map((l) => l.code);
+const CORE_TOP_CODES = SOCCERSTATS_LEAGUES.map((l) => l.code);
 
 const leagueCache = new Map(); // code -> { expiresAt, payload }
 const inFlight = new Map();
@@ -117,7 +81,7 @@ function normalizeTeamKey(name) {
 }
 
 function resolveLeagueMeta(queryCode) {
-  const q = String(queryCode || "england").trim().toLowerCase();
+  const q = String(queryCode || "denmark2").trim().toLowerCase();
   return (
     SOCCERSTATS_LEAGUES.find(
       (l) =>
@@ -1261,7 +1225,7 @@ module.exports = async function handler(req, res) {
   try {
     const reqUrl = new URL(req.url || "/", "http://localhost");
     const mode = String(req.query?.mode ?? reqUrl.searchParams.get("mode") ?? "").trim().toLowerCase();
-    const leagueParam = String(req.query?.league ?? reqUrl.searchParams.get("league") ?? "england").trim();
+    const leagueParam = String(req.query?.league ?? reqUrl.searchParams.get("league") ?? "denmark2").trim();
     const refresh = (req.query?.refresh ?? reqUrl.searchParams.get("refresh")) === "1";
 
     res.setHeader("Content-Type", "application/json; charset=utf-8");

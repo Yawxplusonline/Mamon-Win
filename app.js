@@ -5530,11 +5530,8 @@
 
     return `
       ${renderWinningOnlyBanner()}
-      ${renderHomeBestAndSafeTipsCard()}
       ${renderHomeTodayGamesSection()}
-      ${renderHomeHistoryCard()}
       ${renderHomeStatPropsCard()}
-      ${renderHomeFootyMetricsCard()}
       ${renderHomeHandicapValueCard()}
       ${renderHomeBookmakerMismatchCard()}
       ${renderMatchesPanel(liveMatches.filter((m) => !isNcaaOrWomenMatch(m) && !isMatchTrulyLive(m)), upcomingTitle, true, true, "UPCOMING")}
@@ -8017,10 +8014,10 @@
           <span class="sure-pill-tag">${pool.length} MATCHES TODAY</span>
         </div>
         <h1 class="mt-2">Winning League (${escapeHtml(getTodayIso())})</h1>
-        <p>Matches from your top 100%-win-rate leagues: <strong>England League One</strong>, <strong>Denmark First Division</strong>, <strong>Iran Persian Gulf Pro League</strong>, <strong>AFC Champions League Two</strong>, and <strong>Argentina Primera LPF / Liga Profesional</strong>.</p>
+        <p>Matches from your top winning leagues: <strong>Denmark First Division</strong>, <strong>Iran Persian Gulf Pro League</strong>, <strong>AFC Champions League Two</strong>, and <strong>Argentina Primera LPF / Liga Profesional</strong>.</p>
       </div>
       ${pool.length === 0
-        ? `<div class="empty-state"><h3>No matches scheduled today in these Winning Leagues</h3><p class="text-sm">Check back when fixtures from England League One, Denmark First Division, Iran Persian Gulf Pro League, AFC Champions League Two, or Argentina Primera LPF are on today's slate.</p></div>`
+        ? `<div class="empty-state"><h3>No matches scheduled today in these Winning Leagues</h3><p class="text-sm">Check back when fixtures from Denmark First Division, Iran Persian Gulf Pro League, AFC Champions League Two, or Argentina Primera LPF are on today's slate.</p></div>`
         : `${tipsHtml}${renderCountryGroupedLeagues(pool, false)}`
       }
     `;
@@ -8035,7 +8032,7 @@
   window.__setTipsSubView = (v) => { state.tipsSubView = v; renderMainContent(); };
   window.__setHistorySubView = (v) => { state.historySubView = v; renderMainContent(); };
 
-  if (r === "/" || r === "" || r === "/worst-teams" || r === "/worst-teams-today" || r === "/goals" || r === "/shots" || r === "/throwins") {
+  if (r === "/" || r === "" || r === "/worst-teams" || r === "/worst-teams-today" || r === "/goals" || r === "/shots" || r === "/throwins" || r === "/tips" || r === "/best-tips" || r === "/safe-tips" || r === "/opta-intel" || r === "/opta" || r === "/footymetrics" || r === "/history" || r === "/results" || r === "/tip-history" || r.startsWith("/archives")) {
         main.innerHTML = renderHomeView();
       } else if (r === "/handicap" || r === "/handicap-tips" || r === "/value-bets") {
         main.innerHTML = renderHandicapValueBetsView();
@@ -8056,35 +8053,10 @@
         main.innerHTML = renderStrongTeamsView();
       } else if (r === "/odds-mismatch") {
         main.innerHTML = renderOddsMismatchView();
-      } else if (r === "/tips" || r === "/best-tips" || r === "/safe-tips") {
-        if (r === "/safe-tips") state.tipsSubView = "safe";
-        else if (r === "/best-tips") state.tipsSubView = "best";
-        const tv = state.tipsSubView || "best";
-        const bodyHtml = tv === "safe" ? renderSafeTipsView() : renderBestTipsView();
-        const analysedCount = window.__analysed || 5;
-        main.innerHTML = `
-          <div class="section-head">Top ${Math.min(5, analysedCount)} of ${analysedCount} analysed</div>
-          <div class="sub-toggle">
-            <button type="button" class="${tv === "best" ? "active" : ""}" onclick="window.__setTipsSubView('best')">🔥 Best</button>
-            <button type="button" class="${tv === "safe" ? "active" : ""}" onclick="window.__setTipsSubView('safe')">🛡️ Safe</button>
-          </div>
-          ${bodyHtml}
-        `;
       } else if (r === "/winning-league") {
         main.innerHTML = renderWinningLeagueView();
-      } else if (r === "/archives" || r === "/archives/win" || r === "/archives/lose" || r === "/archives/all" || r === "/history" || r === "/results" || r === "/tip-history") {
-        if (r.startsWith("/archives")) state.historySubView = "archives";
-        const hv = state.historySubView || "history";
-        const bodyHtml = hv === "archives" ? renderArchivesView() : renderHistoryView();
-        main.innerHTML = `
-          <div class="sub-toggle">
-            <button type="button" class="${hv === "history" ? "active" : ""}" onclick="window.__setHistorySubView('history')">📜 History</button>
-            <button type="button" class="${hv === "archives" ? "active" : ""}" onclick="window.__setHistorySubView('archives')">📦 Archives</button>
-          </div>
-          ${bodyHtml}
-        `;
-      } else if (r === "/opta-intel" || r === "/opta" || r === "/footymetrics") {
-        main.innerHTML = renderOptaIntelView();
+      } else if (r === "/opta_removed") {
+        main.innerHTML = renderHomeView();
         const optaSearchEl = document.getElementById("optaSearchInput");
         if (optaSearchEl) {
           let oTimer = null;

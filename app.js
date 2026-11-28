@@ -8047,7 +8047,9 @@
         main.innerHTML = renderPpgIntelligenceView();
       } else if (r === "/run-in" || r === "/runin" || r === "/run-in-analysis") {
         main.innerHTML = renderRunInAnalysisView();
-      } else if (r === "/live" || r === "/upcoming" || r === "/matches") {
+      } else if (r === "/upcoming" || r === "/upcoming-games") {
+        main.innerHTML = renderUpcomingGamesView();
+      } else if (r === "/live" || r === "/matches") {
         main.innerHTML = renderMatchesView();
       } else if (r === "/strong-teams" || r === "/strong-teams-today" || r === "/power-picks" || r === "/community") {
         main.innerHTML = renderStrongTeamsView();

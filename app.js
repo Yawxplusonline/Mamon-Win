@@ -473,7 +473,7 @@
       historySearch: "",
       activeOptaCategory: "ALL", // ALL | DIRECT | FORM | GOALS | DEFENSE
       optaSearch: "",
-      standingsLeague: "england-premier-league",
+      standingsLeague: "denmark-first-division",
       followedClubs: ["arsenal", "realmadrid", "barcelona", "liverpool"],
       followedLeagues: ["england-premier-league", "spain-la-liga", "uefa-champions-league"],
       activeSureTier: "2",
@@ -2808,35 +2808,54 @@
   }
 
   function renderStandingsPanel(forcedSlug = null) {
-    const activeSlug = forcedSlug || state.standingsLeague;
-    const lg = getLeagueInfo(activeSlug);
-    const rows = (DATA.STANDINGS && DATA.STANDINGS[activeSlug]) || [];
-    const tabSlugs = [
-      "england-premier-league",
-      "spain-la-liga",
-      "italy-serie-a",
-      "germany-bundesliga",
-      "france-ligue-1",
-      "netherlands-eredivisie",
-      "uefa-champions-league"
+    const standingsTabs = [
+      { slug: "denmark-first-division", label: "🇩🇰 Denmark First Division", code: "denmark2" },
+      { slug: "iran-persian-gulf-pro-league", label: "🇮🇷 Iran Persian Gulf Pro League", code: "iran" },
+      { slug: "afc-champions-league-two", label: "🌏 AFC Champions League Two", code: "afc2" },
+      { slug: "argentina-liga-profesional", label: "🇦🇷 Argentina Liga Profesional (LPF)", code: "argentina" },
+      { slug: "ghana-premier-league", label: "🇬🇭 Ghana Premier League", code: "ghana" },
+      { slug: "africa-cup-of-nations", label: "🌍 Africa Cup of Nations", code: "afcon" },
+      { slug: "caf-confederation-cup", label: "🌍 CAF Confederation Cup", code: "cafcc" },
+      { slug: "morocco-botola-pro", label: "🇲🇦 Morocco League", code: "morocco" },
+      { slug: "south-africa-premier-league", label: "🇿🇦 South African League", code: "southafrica" },
+      { slug: "ethiopia-premier-league", label: "🇪🇹 Ethiopia League", code: "ethiopia" }
     ];
+    const activeSlug = forcedSlug || (standingsTabs.some((t) => t.slug === state.standingsLeague) ? state.standingsLeague : "denmark-first-division");
+    const tabMeta = standingsTabs.find((t) => t.slug === activeSlug) || standingsTabs[0];
+    const lg = getLeagueInfo(activeSlug);
+    const displayLgName = lg?.name && lg.name !== activeSlug ? lg.name : tabMeta.label.replace(/^[^\s]+\s/, "");
+    let rows = (DATA.STANDINGS && DATA.STANDINGS[activeSlug]) || [];
+    if (rows.length === 0 && tabMeta.code && RT?.getLeagueRuninCached) {
+      const rtTable = RT.getLeagueRuninCached(tabMeta.code)?.table || [];
+      if (rtTable.length > 0) {
+        rows = rtTable.map((r, i) => ({
+          rank: r.pos || r.rank || i + 1,
+          teamName: r.team || r.teamName || "Club",
+          played: r.pld || r.played || 0,
+          won: r.w || r.won || 0,
+          draw: r.d || r.draw || 0,
+          lost: r.l || r.lost || 0,
+          gf: r.gf || 0,
+          ga: r.ga || 0,
+          gd: r.gd ?? ((r.gf || 0) - (r.ga || 0)),
+          points: r.pts || r.points || 0
+        }));
+      }
+    }
 
     return `
       <section class="panel">
         <div class="panel-header">
-          <span class="crest-backed" style="width:20px;height:20px;">${crestImg(lg.logo, lg.name, "#0A7B5C", 20)}</span>
-          <h2>${forcedSlug ? `${escapeHtml(lg.name)} Live Standings` : "Live League Standings"}</h2>
+          <span class="crest-backed" style="width:20px;height:20px;">${crestImg(lg.logo, displayLgName, "#0A7B5C", 20)}</span>
+          <h2>${forcedSlug ? `${escapeHtml(displayLgName)} Live Standings` : "Live League Standings"}</h2>
           <a class="see-all" href="/competitions/${escapeHtml(activeSlug)}" data-route="/competitions/${escapeHtml(activeSlug)}">Competition Hub</a>
         </div>
         ${
           forcedSlug
             ? ""
             : `<div class="standings-tabs">
-                ${tabSlugs
-                  .map((s) => {
-                    const item = getLeagueInfo(s);
-                    return `<button type="button" class="filter-chip${activeSlug === s ? " is-active" : ""}" data-standings-tab="${s}">${escapeHtml(item.name)}</button>`;
-                  })
+                ${standingsTabs
+                  .map((t) => `<button type="button" class="filter-chip${activeSlug === t.slug ? " is-active" : ""}" data-standings-tab="${t.slug}">${escapeHtml(t.label)}</button>`)
                   .join("")}
               </div>`
         }

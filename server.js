@@ -322,7 +322,18 @@ const server = http.createServer(async (req, res) => {
           return { hasDrop: true, prevOdd: prev, currOdd, dropPct, signalType, dropStatus, dropNote };
         };
 
+        const isAllowedTargetLeague = (leagueName = "", countryName = "") => {
+          const full = `${countryName} ${leagueName}`.toLowerCase();
+          return (
+            ((full.includes("denmark") || full.includes("danish")) && (full.includes("first division") || full.includes("1st division") || full.includes("nordicbet"))) ||
+            (full.includes("iran") && full.includes("persian gulf")) ||
+            full.includes("afc champions league two") ||
+            (full.includes("argentina") && (full.includes("primera lpf") || full.includes("liga profesional")))
+          );
+        };
+
         for (const f of fmData?.fixtures || []) {
+          if (!isAllowedTargetLeague(f.league?.name, f.league?.country)) continue;
           const hName = f.home?.name || "Home";
           const aName = f.away?.name || "Away";
           const o1 = Math.max(1.02, Number(f.odds?.odd1 || 1.95));

@@ -7885,6 +7885,7 @@
 
   function renderTipCard(tip, m) {
     if (!tip || tip.consensusStatus !== "UNANIMOUS") return "";
+    if (!isWinningLeagueMatch(m)) return "";
     const oddVal = Number(tip.bookieOdd || tip.odd || 0);
     const lbl = `${tip.shortLabel || ""} ${tip.tipLabel || ""} ${tip.market || ""}`.toLowerCase();
     const isAllowedMarket =
@@ -7939,7 +7940,6 @@
     const lg = getLeagueInfo(m);
     const full = `${lg.country || ""} ${lg.name || ""} ${m.leagueName || ""} ${m.league || ""}`.toLowerCase();
     return (
-      ((full.includes("england") || full.includes("english")) && full.includes("league one")) ||
       ((full.includes("denmark") || full.includes("danish")) && (full.includes("first division") || full.includes("1st division") || full.includes("nordicbet"))) ||
       (full.includes("iran") && full.includes("persian gulf")) ||
       full.includes("afc champions league two") ||

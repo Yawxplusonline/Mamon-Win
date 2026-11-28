@@ -1421,11 +1421,7 @@
     { key: "football", label: "Football", icon: "⚽" }
   ];
 
-  const STAT_OU_MARKETS = [
-    { key: "GOALS", label: "Goals O/U", shortLabel: "Goals", icon: "⚽" },
-    { key: "SHOTS_ON_TARGET", label: "Shots On Target O/U", shortLabel: "Shots On Target", icon: "🎯" },
-    { key: "THROW_INS", label: "Throw-ins O/U", shortLabel: "Throw-ins", icon: "🤾" }
-  ];
+  const STAT_OU_MARKETS = [];
 
   function renderSubnav() {
     const scrollEl = document.getElementById("subnavScroll");
@@ -5497,19 +5493,15 @@
           <div class="flex items-center justify-between gap-2 flex-wrap">
             <div class="flex items-center gap-2 flex-wrap">
               <span class="sure-pill-tag" style="background:#059669;color:#fff;font-weight:800;">🏆 WINNING-ONLY FOCUS MODE</span>
-              <span class="text-xs font-bold text-text">System focused strictly on top-performing verified sections (Goals, Shots On Target, Throw-ins, Strong PPG &amp; Trap Shield)</span>
+              <span class="text-xs font-bold text-text">System focused strictly on Strong PPG &amp; Trap Shield across the 4 allowed leagues</span>
             </div>
           </div>
           <div class="grid gap-2 mt-2.5" style="grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));">
-            <a class="power-preview-tile is-strong" href="/ou-props?market=SHOTS_ON_TARGET" data-route="/ou-props?market=SHOTS_ON_TARGET" style="border-left:3px solid #059669; background: var(--bg-surface);">
-              <div class="text-xs font-extrabold" style="color:#059669;">🎯 Winning O/U Props (${ouTotal} Verified)</div>
-              <div class="text-xs text-muted mt-0.5">Goals · Shots On Target · Throw-ins</div>
-            </a>
             <a class="power-preview-tile is-strong" href="/handicap" data-route="/handicap" style="border-left:3px solid #2563eb; background: var(--bg-surface);">
               <div class="text-xs font-extrabold" style="color:#2563eb;">💎 Strong PPG &amp; -1 EH (${strongCount} Signals)</div>
               <div class="text-xs text-muted mt-0.5">Strict ≥1.60 PPG GAIN_BLUE vs DROP_RED</div>
             </a>
-            <a class="power-preview-tile" href="/worst-teams" data-route="/worst-teams" style="border-left:3px solid #dc2626; background: var(--bg-surface);">
+            <a class="power-preview-tile" href="/odds-mismatch" data-route="/odds-mismatch" style="border-left:3px solid #dc2626; background: var(--bg-surface);">
               <div class="text-xs font-extrabold" style="color:#dc2626;">🛡️ Trap Shield (${trapCount} Fades)</div>
               <div class="text-xs text-muted mt-0.5">Blocks low-odd weak favorites automatically</div>
             </a>
@@ -5534,7 +5526,6 @@
     return `
       ${renderWinningOnlyBanner()}
       ${renderHomeTodayGamesSection()}
-      ${renderHomeStatPropsCard()}
       ${renderHomeHandicapValueCard()}
       ${renderHomeBookmakerMismatchCard()}
       ${renderMatchesPanel(liveMatches.filter((m) => !isNcaaOrWomenMatch(m) && !isMatchTrulyLive(m)), upcomingTitle, true, true, "UPCOMING")}
@@ -8129,12 +8120,10 @@
   window.__setTipsSubView = (v) => { state.tipsSubView = v; renderMainContent(); };
   window.__setHistorySubView = (v) => { state.historySubView = v; renderMainContent(); };
 
-  if (r === "/" || r === "" || r === "/worst-teams" || r === "/worst-teams-today" || r === "/goals" || r === "/shots" || r === "/throwins" || r === "/tips" || r === "/best-tips" || r === "/safe-tips" || r === "/opta-intel" || r === "/opta" || r === "/footymetrics" || r === "/history" || r === "/results" || r === "/tip-history" || r.startsWith("/archives")) {
+  if (r === "/" || r === "" || r === "/ou-props" || r === "/stat-props" || r === "/worst-teams" || r === "/worst-teams-today" || r === "/goals" || r === "/shots" || r === "/throwins" || r === "/tips" || r === "/best-tips" || r === "/safe-tips" || r === "/opta-intel" || r === "/opta" || r === "/footymetrics" || r === "/history" || r === "/results" || r === "/tip-history" || r.startsWith("/archives")) {
         main.innerHTML = renderHomeView();
       } else if (r === "/handicap" || r === "/handicap-tips" || r === "/value-bets") {
         main.innerHTML = renderHandicapValueBetsView();
-      } else if (r === "/ou-props" || r === "/stat-props") {
-        main.innerHTML = renderStatPropsView();
       } else if (r === "/sure-odds" || r === "/game-points") {
         main.innerHTML = renderSureOddsView();
         bindSureCalculatorEvents();

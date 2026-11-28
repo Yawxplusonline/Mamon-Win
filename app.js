@@ -7937,10 +7937,10 @@
 
   function isWinningLeagueMatch(m) {
     const lg = getLeagueInfo(m);
-    const full = `${lg.country || ""} ${lg.name || ""} ${m.leagueName || ""}`.toLowerCase();
+    const full = `${lg.country || ""} ${lg.name || ""} ${m.leagueName || ""} ${m.league || ""}`.toLowerCase();
     return (
-      (full.includes("england") && full.includes("league one")) ||
-      (full.includes("denmark") && full.includes("first division")) ||
+      ((full.includes("england") || full.includes("english")) && full.includes("league one")) ||
+      ((full.includes("denmark") || full.includes("danish")) && (full.includes("first division") || full.includes("1st division") || full.includes("nordicbet"))) ||
       (full.includes("iran") && full.includes("persian gulf")) ||
       full.includes("afc champions league two") ||
       (full.includes("argentina") && (full.includes("primera lpf") || full.includes("liga profesional")))
@@ -7948,10 +7948,22 @@
   }
 
   function renderWinningLeagueView() {
-    const pool = deduplicateMatches([
+    const todayIso = getTodayIso();
+    const rawPool = deduplicateMatches([
       ...getAllTodayGamesPool(),
-      ...liveMatches.filter((m) => !isNcaaOrWomenMatch(m) && isMatchTodayStrict(m))
+      ...liveMatches.filter((m) => !isNcaaOrWomenMatch(m)),
+      ...finishedTodayMatches.filter((m) => !isNcaaOrWomenMatch(m))
     ]).filter(isWinningLeagueMatch);
+
+    if (!window.__seenWinningLeagueFixtures || window.__seenWinningLeagueDate !== todayIso) {
+      window.__seenWinningLeagueFixtures = new Map();
+      window.__seenWinningLeagueDate = todayIso;
+    }
+    for (const m of rawPool) {
+      const k = String(m.id || `${m.homeTeamName || m.homeName || ""}-${m.awayTeamName || m.awayName || ""}`).toLowerCase();
+      window.__seenWinningLeagueFixtures.set(k, m);
+    }
+    const pool = sortMatchesInOrder(Array.from(window.__seenWinningLeagueFixtures.values()));
 
     const RT = window.AMGRealtime || {};
     const withTips = pool.map((m) => {

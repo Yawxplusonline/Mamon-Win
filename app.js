@@ -3096,7 +3096,7 @@
 
   // ============ DEDICATED /dropping-odds SCANNER VIEW ============
   function renderDroppingOddsView() {
-    let active = liveMatches.filter((m) => m.status !== "FT");
+    let active = liveMatches.filter((m) => m.status !== "FT" && !isNcaaOrWomenMatch(m));
     if (state.activeSport && state.activeSport !== "ALL") {
       active = active.filter((m) => (m.sport || "football").toLowerCase() === state.activeSport.toLowerCase());
     }
@@ -5537,7 +5537,7 @@
       ${renderHomeFootyMetricsCard()}
       ${renderHomeHandicapValueCard()}
       ${renderHomeBookmakerMismatchCard()}
-      ${renderMatchesPanel(liveMatches.filter((m) => !isMatchTrulyLive(m)), upcomingTitle, true, true, "UPCOMING")}
+      ${renderMatchesPanel(liveMatches.filter((m) => !isNcaaOrWomenMatch(m) && !isMatchTrulyLive(m)), upcomingTitle, true, true, "UPCOMING")}
       ${renderStandingsPanel()}
     `;
   }
@@ -6428,10 +6428,10 @@
       return `<div class="empty-state"><h3>Initializing Handicap Value Engine...</h3></div>`;
     }
     const pool = filteredMatchesForDate();
-    const handData = RT.buildHandicapValueBets(pool.length > 0 ? pool : liveMatches, bookmakerScan);
+    const handData = RT.buildHandicapValueBets(pool, bookmakerScan);
     const activeFilter = state.activeHandicapFilter || "ALL";
 
-    let tips = handData.allTips || [];
+    let tips = (handData.allTips || []).filter(isAllowedFourLeagues);
     // Filter by active sport if not ALL
     if (state.activeSport && state.activeSport !== "ALL") {
       tips = tips.filter((t) => (t.sport || "football").toLowerCase() === state.activeSport.toLowerCase());

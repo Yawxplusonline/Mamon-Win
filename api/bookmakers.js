@@ -1023,6 +1023,11 @@ async function runFullBookmakerScan(forceRefresh = false) {
         return a.estimateStartTime - b.estimateStartTime;
       });
 
+      const { matchWinningLeague } = require("../data/winningLeagues");
+      const targetGamesOnly = activeRawGames.filter((g) => Boolean(matchWinningLeague(g.league || g.leagueName || "", g.country || "")));
+      activeRawGames.length = 0;
+      activeRawGames.push(...targetGamesOnly);
+
       // Hydrate team stats across today's scheduled & live Football games
       const footballPre5h = activeRawGames.filter((g) => g.sport === "football" && !g.isLive).slice(0, 120);
       const footballLive = activeRawGames.filter((g) => g.sport === "football" && g.isLive).slice(0, 40);
@@ -1451,8 +1456,8 @@ async function runFullBookmakerScan(forceRefresh = false) {
         strongAwayMismatch: strongAwayMismatch.slice(0, 20),
         worstHomeMismatch: worstHomeMismatch.slice(0, 20),
         worstAwayMismatch: worstAwayMismatch.slice(0, 20),
-        allGames: balancedAllGames,
-        completedToday
+        allGames: balancedAllGames.filter((g) => Boolean(matchWinningLeague(g.league || g.leagueName || "", g.country || ""))),
+        completedToday: completedToday.filter((g) => Boolean(matchWinningLeague(g.league || g.leagueName || "", g.country || "")))
       };
 
       cachedScan = payload;

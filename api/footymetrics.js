@@ -1,6 +1,8 @@
 // FootyMetrics Opta-Level Stats, Trends & Referee Intelligence Extractor
 // Fetches public unauthenticated SSR data from footymetrics.com (ignoring all payment/auth gates)
 
+const { matchWinningLeague } = require("../data/winningLeagues");
+
 let cachedFootyMetrics = null;
 let lastFetchMs = 0;
 let inFlightPromise = null;
@@ -278,7 +280,7 @@ async function fetchFootyMetricsIntelligence(forceRefresh = false) {
 
     const todayUtcIso = new Date().toISOString().slice(0, 10);
     const fixtures = Array.from(fixturesMap.values()).filter(
-      (f) => !f.timestamp || f.timestamp.slice(0, 10) === todayUtcIso
+      (f) => (!f.timestamp || f.timestamp.slice(0, 10) === todayUtcIso) && Boolean(matchWinningLeague(f.league?.name, f.league?.country))
     );
     const todayTrends = playerTrends.filter(
       (t) => !t.timestamp || t.timestamp.slice(0, 10) === todayUtcIso

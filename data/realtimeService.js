@@ -4,52 +4,12 @@ window.MAMON_REALTIME = (() => {
   const LEAGUES = window.MAMON_LEAGUES || [];
   const leagueBySlug = new Map(LEAGUES.map((l) => [l.slug, l]));
 
-  // ESPN League Code <-> MAMON League Slug map
+  // ESPN League Code <-> MAMON League Slug map (strictly 4 allowed leagues)
   const ESPN_LEAGUES = [
-    { code: "eng.1", slug: "england-premier-league", name: "English Premier League", country: "England", priority: 1 },
-    { code: "esp.1", slug: "spain-la-liga", name: "Spanish La Liga", country: "Spain", priority: 2 },
-    { code: "ita.1", slug: "italy-serie-a", name: "Italian Serie A", country: "Italy", priority: 3 },
-    { code: "ger.1", slug: "germany-bundesliga", name: "German Bundesliga", country: "Germany", priority: 4 },
-    { code: "fra.1", slug: "france-ligue-1", name: "French Ligue 1", country: "France", priority: 5 },
-    { code: "uefa.champions", slug: "uefa-champions-league", name: "UEFA Champions League", country: "Europe", priority: 6 },
-    { code: "uefa.europa", slug: "uefa-europa-league", name: "UEFA Europa League", country: "Europe", priority: 7 },
-    { code: "uefa.europa.conf", slug: "uefa-conference-league", name: "UEFA Conference League", country: "Europe", priority: 8 },
-    { code: "ned.1", slug: "netherlands-eredivisie", name: "Dutch Eredivisie", country: "Netherlands", priority: 9 },
-    { code: "por.1", slug: "portugal-primeira-liga", name: "Portuguese Primeira Liga", country: "Portugal", priority: 10 },
-    { code: "tur.1", slug: "turkey-super-lig", name: "Turkish Süper Lig", country: "Turkey", priority: 11 },
-    { code: "bel.1", slug: "belgium-first-division-a", name: "Belgian Pro League", country: "Belgium", priority: 12 },
-    { code: "sco.1", slug: "scotland-premiership", name: "Scottish Premiership", country: "Scotland", priority: 13 },
-    { code: "eng.2", slug: "england-championship", name: "English Championship", country: "England", priority: 14 },
-    { code: "ger.2", slug: "germany-2-bundesliga", name: "German 2. Bundesliga", country: "Germany", priority: 15 },
-    { code: "esp.2", slug: "spain-segunda-division", name: "Spanish LaLiga 2", country: "Spain", priority: 16 },
-    { code: "ita.2", slug: "italy-serie-b", name: "Italian Serie B", country: "Italy", priority: 17 },
-    { code: "fra.2", slug: "france-ligue-2", name: "French Ligue 2", country: "France", priority: 18 },
-    { code: "sau.1", slug: "saudi-pro-league", name: "Saudi Pro League", country: "Saudi Arabia", priority: 19 },
-    { code: "usa.1", slug: "usa-mls", name: "USA MLS", country: "USA", priority: 20 },
-    { code: "mex.1", slug: "mexico-liga-mx", name: "Mexican Liga MX", country: "Mexico", priority: 21 },
-    { code: "bra.1", slug: "brazil-serie-a", name: "Brazilian Serie A", country: "Brazil", priority: 22 },
-    { code: "arg.1", slug: "argentina-liga-profesional", name: "Argentine Liga Profesional", country: "Argentina", priority: 23 },
-    { code: "rus.1", slug: "russia-premier-league", name: "Russian Premier League", country: "Russia", priority: 24 },
-    { code: "chn.1", slug: "china-super-league", name: "Chinese Super League", country: "China", priority: 25 },
-    { code: "eng.3", slug: "england-league-one", name: "English League One", country: "England", priority: 26 },
-    { code: "eng.4", slug: "england-league-two", name: "English League Two", country: "England", priority: 27 },
-    { code: "eng.5", slug: "england-national-league", name: "English National League", country: "England", priority: 28 },
-    { code: "ned.2", slug: "netherlands-eerste-divisie", name: "Eerste Divisie", country: "Netherlands", priority: 29 },
-    { code: "por.2", slug: "portugal-liga-2", name: "Liga Portugal 2", country: "Portugal", priority: 30 },
-    { code: "sco.2", slug: "scotland-championship", name: "Scottish Championship", country: "Scotland", priority: 31 },
-    { code: "aut.1", slug: "austria-bundesliga", name: "Austrian Bundesliga", country: "Austria", priority: 32 },
-    { code: "sui.1", slug: "switzerland-super-league", name: "Swiss Super League", country: "Switzerland", priority: 33 },
-    { code: "den.1", slug: "denmark-superligaen", name: "Superligaen", country: "Denmark", priority: 34 },
-    { code: "gre.1", slug: "greece-super-league", name: "Super League Greece", country: "Greece", priority: 35 },
-    { code: "nor.1", slug: "norway-eliteserien", name: "Eliteserien", country: "Norway", priority: 36 },
-    { code: "swe.1", slug: "sweden-allsvenskan", name: "Allsvenskan", country: "Sweden", priority: 37 },
-    { code: "pol.1", slug: "poland-ekstraklasa", name: "Ekstraklasa", country: "Poland", priority: 38 },
-    { code: "cze.1", slug: "czech-first-league", name: "Czech 1. Liga", country: "Czech Republic", priority: 39 },
-    { code: "ukr.1", slug: "ukraine-premier-league", name: "Ukrainian Premier League", country: "Ukraine", priority: 40 },
-    { code: "jpn.1", slug: "japan-j1-league", name: "J1 League", country: "Japan", priority: 41 },
-    { code: "kor.1", slug: "south-korea-k-league-1", name: "K League 1", country: "South Korea", priority: 42 },
-    { code: "aus.1", slug: "australia-a-league", name: "A-League", country: "Australia", priority: 43 },
-    { code: "fin.1", slug: "finland-veikkausliiga", name: "Veikkausliiga", country: "Finland", priority: 44 }
+    { code: "den.2", slug: "denmark-first-division", name: "Denmark First Division (NordicBet Liga)", country: "Denmark", priority: 1 },
+    { code: "irn.1", slug: "iran-persian-gulf-pro-league", name: "Iran Persian Gulf Pro League", country: "Iran", priority: 2 },
+    { code: "afc.cup", slug: "afc-champions-league-two", name: "AFC Champions League Two", country: "International", priority: 3 },
+    { code: "arg.1", slug: "argentina-liga-profesional", name: "Argentina Primera LPF / Liga Profesional", country: "Argentina", priority: 4 }
   ];
 
   const codeToMeta = new Map(ESPN_LEAGUES.map((x) => [x.code, x]));
@@ -109,6 +69,16 @@ window.MAMON_REALTIME = (() => {
       .map((x) => (typeof x === "string" ? x : typeof x === "object" ? JSON.stringify(x) : String(x)))
       .join(" ")
       .toLowerCase();
+
+    const isAllowed =
+      ((text.includes("denmark") || text.includes("danish")) && (text.includes("first division") || text.includes("1st division") || text.includes("nordicbet"))) ||
+      text.includes("persian gulf pro league") ||
+      (text.includes("iran") && text.includes("persian gulf")) ||
+      text.includes("afc champions league two") ||
+      text.includes("primera lpf") ||
+      text.includes("liga profesional de f") ||
+      (text.includes("argentina") && text.includes("liga profesional"));
+    if (!isAllowed) return true;
 
     const banned = [
       /\bncaa\b/i,
@@ -791,7 +761,7 @@ window.MAMON_REALTIME = (() => {
   function isTipEligiblePreMatch5h(item) {
     if (!item) return false;
     if (item.isLive === true || item.status === "LIVE" || item.status === "FT" || item.status === "ABANDONED" || item.isAbandoned === true || isMatchAbandonedOrInterrupted(item)) return false;
-    if (isNcaaOrWomenSoccer(item.leagueName, item.league, item.leagueSlug, item.homeTeamName, item.awayTeamName, DATA.TEAMS?.[item.home]?.name, DATA.TEAMS?.[item.away]?.name)) return false;
+    if (isNcaaOrWomenSoccer(item.country, item.leagueName, item.league, item.leagueSlug, item.homeTeamName, item.awayTeamName, DATA.TEAMS?.[item.home]?.name, DATA.TEAMS?.[item.away]?.name)) return false;
     const todayIsoStr = DATA.todayIso || isoDate(new Date());
     const itemDate = item.date || item.isoDate || "";
     if (itemDate && itemDate !== todayIsoStr) return false;
@@ -6335,7 +6305,7 @@ window.MAMON_REALTIME = (() => {
     const activeMatches = deduplicateMatches(
       reconciled.activeRemaining
         .filter((m) => m.status === "LIVE" || m.date === todayOnlyIso)
-        .filter((m) => !isNcaaOrWomenSoccer(m.leagueName, m.leagueSlug, m.homeTeamName, m.awayTeamName, DATA.TEAMS?.[m.home]?.name, DATA.TEAMS?.[m.away]?.name))
+        .filter((m) => !isNcaaOrWomenSoccer(m.country, m.leagueName, m.leagueSlug, m.homeTeamName, m.awayTeamName, DATA.TEAMS?.[m.home]?.name, DATA.TEAMS?.[m.away]?.name))
     ).sort((a, b) => {
       if (a.status === "LIVE" && b.status !== "LIVE") return -1;
       if (a.status !== "LIVE" && b.status === "LIVE") return 1;
@@ -6345,7 +6315,7 @@ window.MAMON_REALTIME = (() => {
 
     const finishedToday = deduplicateMatches(
       reconciled.finishedList
-        .filter((m) => !isNcaaOrWomenSoccer(m.leagueName, m.leagueSlug, m.homeTeamName, m.awayTeamName, DATA.TEAMS?.[m.home]?.name, DATA.TEAMS?.[m.away]?.name))
+        .filter((m) => !isNcaaOrWomenSoccer(m.country, m.leagueName, m.leagueSlug, m.homeTeamName, m.awayTeamName, DATA.TEAMS?.[m.home]?.name, DATA.TEAMS?.[m.away]?.name))
     );
 
     // Fetch live news from premier + uefa for News panel
@@ -8079,7 +8049,7 @@ window.MAMON_REALTIME = (() => {
       const hName = cleanOptaTeamName(m.homeTeamName || DATA.TEAMS?.[m.home]?.name || m.home?.name || "");
       const aName = cleanOptaTeamName(m.awayTeamName || DATA.TEAMS?.[m.away]?.name || m.away?.name || "");
       if (!hName || !aName) return;
-      if (isNcaaOrWomenSoccer(m.leagueName || m.league?.name, hName, aName)) return;
+      if (isNcaaOrWomenSoccer(m.country || m.league?.country, m.leagueName || m.league?.name, hName, aName)) return;
       const key = `${normDedupeTeam(hName)}|${normDedupeTeam(aName)}`;
       const keySwapped = `${normDedupeTeam(aName)}|${normDedupeTeam(hName)}`;
       if (!key || key === "|" || seen.has(key) || seen.has(keySwapped)) return;

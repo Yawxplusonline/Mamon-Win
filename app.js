@@ -543,6 +543,9 @@
         if (Array.isArray(res.fixtures)) {
           res.fixtures = res.fixtures.filter(isAllowedFourLeagues);
         }
+        if (Array.isArray(res.upcomingFixtures)) {
+          res.upcomingFixtures = res.upcomingFixtures.filter(isAllowedFourLeagues);
+        }
         footyMetricsData = res;
         if (RT?.enrichMatchWithFootyMetrics && Array.isArray(liveMatches)) {
           for (const m of liveMatches) {
@@ -8024,40 +8027,54 @@
   }
 
   function renderUpcomingGamesView() {
-    const isUpcomingOnly = (m) => {
+    const todayIso = getTodayIso();
+    const resolveMatchIso = (m) => {
+      if (m.date && /^\d{4}-\d{2}-\d{2}$/.test(m.date)) return m.date;
+      if (m.isoDate && /^\d{4}-\d{2}-\d{2}$/.test(m.isoDate)) return m.isoDate;
+      if (m.isoDateTime) return String(m.isoDateTime).slice(0, 10);
+      if (typeof m.timestamp === "string" && /^\d{4}-\d{2}-\d{2}/.test(m.timestamp)) return m.timestamp.slice(0, 10);
+      if (typeof m.timestamp === "number" && Number.isFinite(m.timestamp)) return new Date(m.timestamp).toISOString().slice(0, 10);
+      return "";
+    };
+    const isNextDayUpcomingOnly = (m) => {
       if (!m || !isWinningLeagueMatch(m)) return false;
       if (isMatchTrulyLive(m) || isMatchAbandonedOrInterrupted(m)) return false;
       const st = String(m.status || m.matchStatus || m.state || "").trim().toUpperCase();
       if (m.isFinished || m.finished || m.isCompleted || ["FT", "AET", "PEN", "FINISHED", "ENDED", "3", "LIVE", "INPLAY", "1H", "2H", "HT"].includes(st)) return false;
-      return true;
+      const mIso = resolveMatchIso(m);
+      return Boolean(mIso && mIso > todayIso);
     };
 
-    const fmUpcoming = (footyMetricsData?.fixtures || []).map((f) => ({
-      id: f.id,
-      homeName: cleanTeamDisplayNameClient(f.home?.name || "Home"),
-      awayName: cleanTeamDisplayNameClient(f.away?.name || "Away"),
-      homeTeamName: cleanTeamDisplayNameClient(f.home?.name || "Home"),
-      awayTeamName: cleanTeamDisplayNameClient(f.away?.name || "Away"),
-      homeLogo: f.home?.logo || "",
-      awayLogo: f.away?.logo || "",
-      leagueName: f.league?.name || "Football",
-      league: f.league?.name || "Football",
-      country: f.league?.country || "International",
-      timestamp: f.timestamp ? Date.parse(f.timestamp) : Date.now(),
-      kickoffTime: f.timestamp ? new Date(f.timestamp).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "Upcoming",
-      displayTime: f.timestamp ? new Date(f.timestamp).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "Upcoming",
-      status: f.status || "SCHEDULED",
-      odds: f.odds || {},
-      fmIntel: f
-    }));
+    const fmUpcoming = [...(footyMetricsData?.upcomingFixtures || []), ...(footyMetricsData?.fixtures || [])].map((f) => {
+      const fIso = (f.timestamp || "").slice(0, 10);
+      return {
+        id: f.id,
+        date: fIso,
+        isoDate: fIso,
+        homeName: cleanTeamDisplayNameClient(f.home?.name || "Home"),
+        awayName: cleanTeamDisplayNameClient(f.away?.name || "Away"),
+        homeTeamName: cleanTeamDisplayNameClient(f.home?.name || "Home"),
+        awayTeamName: cleanTeamDisplayNameClient(f.away?.name || "Away"),
+        homeLogo: f.home?.logo || "",
+        awayLogo: f.away?.logo || "",
+        leagueName: f.league?.name || "Football",
+        league: f.league?.name || "Football",
+        country: f.league?.country || "International",
+        timestamp: f.timestamp ? Date.parse(f.timestamp) : Date.now(),
+        kickoffTime: f.timestamp ? `${fIso} · ${new Date(f.timestamp).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}` : "Next Day",
+        displayTime: f.timestamp ? `${fIso} · ${new Date(f.timestamp).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}` : "Next Day",
+        status: f.status || "SCHEDULED",
+        odds: f.odds || {},
+        fmIntel: f
+      };
+    });
 
     const rawUpcoming = deduplicateMatches([
-      ...getAllTodayGamesPool(),
-      ...liveMatches,
-      ...fmUpcoming
-    ]).filter(isUpcomingOnly);
+      ...fmUpcoming,
+      ...(bookmakerScan?.allGames || []),
+      ...liveMatches
+    ]).filter(isNextDayUpcomingOnly);
 
-    const todayIso = getTodayIso();
     if (!window.__seenUpcomingGames || window.__seenUpcomingGamesDate !== todayIso) {
       window.__seenUpcomingGames = new Map();
       window.__seenUpcomingGamesDate = todayIso;
@@ -8068,7 +8085,7 @@
     }
 
     const pool = Array.from(window.__seenUpcomingGames.values())
-      .filter(isUpcomingOnly)
+      .filter(isNextDayUpcomingOnly)
       .sort((a, b) => Number(a.timestamp || a.estimateStartTime || 0) - Number(b.timestamp || b.estimateStartTime || 0));
 
     const cardsHtml = pool.map((m) => {
@@ -8077,12 +8094,12 @@
         <div class="panel p-3 mb-3" style="border-left:4px solid var(--brand);">
           <div class="flex items-center justify-between gap-2 flex-wrap">
             <b>${escapeHtml(m.homeName || m.homeTeamName || "Home")} vs ${escapeHtml(m.awayName || m.awayTeamName || "Away")}</b>
-            <span class="text-xs text-muted">${escapeHtml(m.country ? `${m.country} · ${m.leagueName || m.league}` : (m.leagueName || m.league || "Football"))} • 🕒 ${escapeHtml(m.kickoffTime || m.displayTime || "Upcoming")}</span>
+            <span class="text-xs text-muted">${escapeHtml(m.country ? `${m.country} · ${m.leagueName || m.league}` : (m.leagueName || m.league || "Football"))} • 🕒 ${escapeHtml(m.kickoffTime || m.displayTime || "Next Day")}</span>
           </div>
           ${tip ? `
             <div style="font-size:14px;font-weight:700;margin-top:6px;color:var(--brand);">${escapeHtml(tip.fairOddsTip || `${tip.tipLabel} @ ${tip.bookieOdd || tip.odd}`)}</div>
             <div class="text-xs mt-1">${escapeHtml(tip.consensusStatus || "")} • Conf ${tip.confidencePct || 0}% • EV ${tip.evPct >= 0 ? "+" : ""}${tip.evPct || 0}% • ${tip.votesForPick || 0}/5 Engines</div>
-          ` : `<div class="text-xs text-muted mt-1">Scheduled Upcoming Fixture</div>`}
+          ` : `<div class="text-xs text-muted mt-1">Next-Day Scheduled Fixture</div>`}
         </div>
       `;
     }).join("");
@@ -8090,14 +8107,14 @@
     return `
       <div class="hero-banner">
         <div class="flex items-center gap-2 flex-wrap">
-          <span class="sure-pill-tag" style="background:#0284c7;color:#fff;">⏳ UPCOMING GAMES · ALLOWED LEAGUES ONLY</span>
-          <span class="sure-pill-tag">${pool.length} UPCOMING GAMES</span>
+          <span class="sure-pill-tag" style="background:#0284c7;color:#fff;">⏳ UPCOMING GAMES · NEXT DAY &amp; BEYOND</span>
+          <span class="sure-pill-tag">${pool.length} NEXT-DAY GAMES</span>
         </div>
-        <h1 class="mt-2">Upcoming Games</h1>
-        <p>All upcoming (not-yet-started) fixtures from <strong>Denmark First Division</strong>, <strong>Iran Persian Gulf Pro League</strong>, <strong>AFC Champions League Two</strong>, and <strong>Argentina Primera LPF / Liga Profesional</strong>.</p>
+        <h1 class="mt-2">Upcoming Games (Next Day)</h1>
+        <p>Games scheduled for tomorrow and upcoming days (strictly after ${escapeHtml(todayIso)}) from <strong>Denmark First Division</strong>, <strong>Iran Persian Gulf Pro League</strong>, <strong>AFC Champions League Two</strong>, and <strong>Argentina Primera LPF / Liga Profesional</strong>. Today's matches live in the <strong>Today</strong> section.</p>
       </div>
       ${pool.length === 0
-        ? `<div class="empty-state"><h3>No upcoming games right now</h3><p class="text-sm">No unplayed upcoming fixtures from the 4 configured leagues are currently scheduled.</p></div>`
+        ? `<div class="empty-state"><h3>No next-day games published yet</h3><p class="text-sm">Today's fixtures are in the <strong>Today</strong> section. Tomorrow's fixtures from the 4 configured leagues will appear here automatically as soon as they are released.</p></div>`
         : `${cardsHtml}${renderCountryGroupedLeagues(pool, false)}`
       }
     `;

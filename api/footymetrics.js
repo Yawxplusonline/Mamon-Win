@@ -282,6 +282,9 @@ async function fetchFootyMetricsIntelligence(forceRefresh = false) {
     const fixtures = Array.from(fixturesMap.values()).filter(
       (f) => (!f.timestamp || f.timestamp.slice(0, 10) === todayUtcIso) && Boolean(matchWinningLeague(f.league?.name, f.league?.country))
     );
+    const upcomingFixtures = Array.from(fixturesMap.values()).filter(
+      (f) => f.timestamp && f.timestamp.slice(0, 10) > todayUtcIso && Boolean(matchWinningLeague(f.league?.name, f.league?.country))
+    );
     const todayTrends = playerTrends.filter(
       (t) => !t.timestamp || t.timestamp.slice(0, 10) === todayUtcIso
     );
@@ -293,9 +296,11 @@ async function fetchFootyMetricsIntelligence(forceRefresh = false) {
       todayIso: todayUtcIso,
       fetchedAt: new Date().toISOString(),
       fixturesCount: fixtures.length,
+      upcomingFixturesCount: upcomingFixtures.length,
       refereeAppointmentsCount: todayRefs.length,
       playerTrendsCount: todayTrends.length,
       fixtures,
+      upcomingFixtures,
       playerTrends: todayTrends,
       refereeAppointments: todayRefs
         .sort((a, b) => (b.cardsPg || 0) - (a.cardsPg || 0))

@@ -4,12 +4,14 @@ window.MAMON_REALTIME = (() => {
   const LEAGUES = window.MAMON_LEAGUES || [];
   const leagueBySlug = new Map(LEAGUES.map((l) => [l.slug, l]));
 
-  // ESPN League Code <-> MAMON League Slug map (strictly 4 allowed leagues)
+  // ESPN League Code <-> MAMON League Slug map (strictly 6 allowed leagues)
   const ESPN_LEAGUES = [
     { code: "den.2", slug: "denmark-first-division", name: "Denmark First Division (NordicBet Liga)", country: "Denmark", priority: 1 },
     { code: "irn.1", slug: "iran-persian-gulf-pro-league", name: "Iran Persian Gulf Pro League", country: "Iran", priority: 2 },
     { code: "afc.cup", slug: "afc-champions-league-two", name: "AFC Champions League Two", country: "International", priority: 3 },
-    { code: "arg.1", slug: "argentina-liga-profesional", name: "Argentina Primera LPF / Liga Profesional", country: "Argentina", priority: 4 }
+    { code: "arg.1", slug: "argentina-liga-profesional", name: "Argentina Primera LPF / Liga Profesional", country: "Argentina", priority: 4 },
+    { code: "gha.1", slug: "ghana-premier-league", name: "Ghana Premier League", country: "Ghana", priority: 5 },
+    { code: "caf.nations", slug: "africa-cup-of-nations", name: "Africa Cup of Nations (AFCON)", country: "Africa", priority: 6 }
   ];
 
   const codeToMeta = new Map(ESPN_LEAGUES.map((x) => [x.code, x]));
@@ -77,7 +79,11 @@ window.MAMON_REALTIME = (() => {
       text.includes("afc champions league two") ||
       text.includes("primera lpf") ||
       text.includes("liga profesional de f") ||
-      (text.includes("argentina") && text.includes("liga profesional"));
+      (text.includes("argentina") && text.includes("liga profesional")) ||
+      (text.includes("ghana") && text.includes("premier league")) ||
+      text.includes("africa cup of nations") ||
+      text.includes("african cup of nations") ||
+      /\bafcon\b/.test(text);
     if (!isAllowed) return true;
 
     const banned = [
@@ -166,7 +172,9 @@ window.MAMON_REALTIME = (() => {
     { code: "denmark2", espnCode: "den.2", mamonSlug: "denmark-first-division", name: "Denmark First Division (NordicBet Liga)", country: "Denmark", flag: "🇩🇰" },
     { code: "iran", espnCode: "irn.1", mamonSlug: "iran-persian-gulf-pro-league", name: "Iran Persian Gulf Pro League", country: "Iran", flag: "🇮🇷" },
     { code: "afc2", espnCode: "afc.cup", mamonSlug: "afc-champions-league-two", name: "AFC Champions League Two", country: "International", flag: "🌏" },
-    { code: "argentina", espnCode: "arg.1", mamonSlug: "argentina-liga-profesional", name: "Argentina Primera LPF / Liga Profesional", country: "Argentina", flag: "🇦🇷" }
+    { code: "argentina", espnCode: "arg.1", mamonSlug: "argentina-liga-profesional", name: "Argentina Primera LPF / Liga Profesional", country: "Argentina", flag: "🇦🇷" },
+    { code: "ghana", espnCode: "gha.1", mamonSlug: "ghana-premier-league", name: "Ghana Premier League", country: "Ghana", flag: "🇬🇭" },
+    { code: "afcon", espnCode: "caf.nations", mamonSlug: "africa-cup-of-nations", name: "Africa Cup of Nations (AFCON)", country: "Africa", flag: "🌍" }
   ];
   const runinLeagueCache = new Map();
   const runinTeamsMap = new Map();

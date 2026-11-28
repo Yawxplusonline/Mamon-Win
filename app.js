@@ -25,7 +25,11 @@
       text.includes("afc champions league two") ||
       text.includes("primera lpf") ||
       text.includes("liga profesional de f") ||
-      (text.includes("argentina") && text.includes("liga profesional"))
+      (text.includes("argentina") && text.includes("liga profesional")) ||
+      (text.includes("ghana") && text.includes("premier league")) ||
+      text.includes("africa cup of nations") ||
+      text.includes("african cup of nations") ||
+      /\bafcon\b/.test(text)
     );
   }
 
@@ -3433,7 +3437,9 @@
     { code: "denmark2", label: "Denmark First Division", country: "Denmark", flag: "🇩🇰" },
     { code: "iran", label: "Iran Persian Gulf Pro League", country: "Iran", flag: "🇮🇷" },
     { code: "afc2", label: "AFC Champions League Two", country: "International", flag: "🌏" },
-    { code: "argentina", label: "Argentina Liga Profesional (LPF)", country: "Argentina", flag: "🇦🇷" }
+    { code: "argentina", label: "Argentina Liga Profesional (LPF)", country: "Argentina", flag: "🇦🇷" },
+    { code: "ghana", label: "Ghana Premier League", country: "Ghana", flag: "🇬🇭" },
+    { code: "afcon", label: "Africa Cup of Nations (AFCON)", country: "Africa", flag: "🌍" }
   ];
 
   function resolveRuninStateForCode(code) {
@@ -7956,7 +7962,11 @@
       ((full.includes("denmark") || full.includes("danish")) && (full.includes("first division") || full.includes("1st division") || full.includes("nordicbet"))) ||
       (full.includes("iran") && full.includes("persian gulf")) ||
       full.includes("afc champions league two") ||
-      (full.includes("argentina") && (full.includes("primera lpf") || full.includes("liga profesional")))
+      (full.includes("argentina") && (full.includes("primera lpf") || full.includes("liga profesional"))) ||
+      (full.includes("ghana") && full.includes("premier league")) ||
+      full.includes("africa cup of nations") ||
+      full.includes("african cup of nations") ||
+      /\bafcon\b/.test(full)
     );
   }
 

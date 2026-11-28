@@ -331,7 +331,11 @@ const server = http.createServer(async (req, res) => {
             full.includes("afc champions league two") ||
             full.includes("primera lpf") ||
             full.includes("liga profesional de f") ||
-            (full.includes("argentina") && full.includes("liga profesional"))
+            (full.includes("argentina") && full.includes("liga profesional")) ||
+            (full.includes("ghana") && full.includes("premier league")) ||
+            full.includes("africa cup of nations") ||
+            full.includes("african cup of nations") ||
+            /\bafcon\b/.test(full)
           );
         };
 
@@ -541,7 +545,11 @@ const server = http.createServer(async (req, res) => {
           full.includes("afc champions league two") ||
           full.includes("primera lpf") ||
           full.includes("liga profesional de f") ||
-          (full.includes("argentina") && full.includes("liga profesional"))
+          (full.includes("argentina") && full.includes("liga profesional")) ||
+          (full.includes("ghana") && full.includes("premier league")) ||
+          full.includes("africa cup of nations") ||
+          full.includes("african cup of nations") ||
+          /\bafcon\b/.test(full)
         );
       };
       const tips = [];

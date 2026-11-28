@@ -15,7 +15,9 @@ const SOCCERSTATS_LEAGUES = [
   { code: "denmark2", espnCode: "den.2", mamonSlug: "denmark-first-division", name: "Denmark First Division (NordicBet Liga)", country: "Denmark", flag: "🇩🇰", path: "denmark/1st-division/denmark2", priority: 1 },
   { code: "iran", espnCode: "irn.1", mamonSlug: "iran-persian-gulf-pro-league", name: "Iran Persian Gulf Pro League", country: "Iran", flag: "🇮🇷", path: "iran/pro-league/iran", priority: 2 },
   { code: "afc2", espnCode: "afc.cup", mamonSlug: "afc-champions-league-two", name: "AFC Champions League Two", country: "International", flag: "🌏", path: "international/afc-cup/afc2", priority: 3 },
-  { code: "argentina", espnCode: "arg.1", mamonSlug: "argentina-liga-profesional", name: "Argentina Primera LPF / Liga Profesional", country: "Argentina", flag: "🇦🇷", path: "argentina/liga-profesional/argentina", priority: 4 }
+  { code: "argentina", espnCode: "arg.1", mamonSlug: "argentina-liga-profesional", name: "Argentina Primera LPF / Liga Profesional", country: "Argentina", flag: "🇦🇷", path: "argentina/liga-profesional/argentina", priority: 4 },
+  { code: "ghana", espnCode: "gha.1", mamonSlug: "ghana-premier-league", name: "Ghana Premier League", country: "Ghana", flag: "🇬🇭", path: "ghana/premier-league/ghana", priority: 5 },
+  { code: "afcon", espnCode: "caf.nations", mamonSlug: "africa-cup-of-nations", name: "Africa Cup of Nations (AFCON)", country: "Africa", flag: "🌍", path: "africa/cup-of-nations/afcon", priority: 6 }
 ];
 
 const CORE_TOP_CODES = SOCCERSTATS_LEAGUES.map((l) => l.code);

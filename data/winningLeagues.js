@@ -31,6 +31,22 @@ const WINNING_LEAGUES = [
     flag: "🇦🇷",
     order: 4,
     aliases: ["primera lpf", "liga profesional", "argentina primera"]
+  },
+  {
+    key: "ghana_premier_league",
+    name: "Ghana Premier League",
+    country: "Ghana",
+    flag: "🇬🇭",
+    order: 5,
+    aliases: ["ghana premier league"]
+  },
+  {
+    key: "africa_cup_of_nations",
+    name: "Africa Cup of Nations",
+    country: "Africa",
+    flag: "🌍",
+    order: 6,
+    aliases: ["africa cup of nations", "african cup of nations", "afcon"]
   }
 ];
 
@@ -45,6 +61,10 @@ function matchWinningLeague(leagueName = "", countryName = "") {
       if (full.includes("afc champions league two")) return lg;
     } else if (lg.key === "argentina_primera_lpf") {
       if (full.includes("primera lpf") || full.includes("liga profesional de f") || (full.includes("argentina") && full.includes("liga profesional"))) return lg;
+    } else if (lg.key === "ghana_premier_league") {
+      if (full.includes("ghana") && full.includes("premier league")) return lg;
+    } else if (lg.key === "africa_cup_of_nations") {
+      if (full.includes("africa cup of nations") || full.includes("african cup of nations") || /\bafcon\b/.test(full)) return lg;
     }
   }
   return null;

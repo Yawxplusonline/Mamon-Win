@@ -13,6 +13,9 @@ assert.strictEqual(matchWinningLeague("CAF Confederation Cup", "Africa")?.key, "
 assert.strictEqual(matchWinningLeague("Botola Pro", "Morocco")?.key, "morocco_league");
 assert.strictEqual(matchWinningLeague("Premier Soccer League", "South Africa")?.key, "south_africa_league");
 assert.strictEqual(matchWinningLeague("Premier League", "Ethiopia")?.key, "ethiopia_league");
+assert.strictEqual(matchWinningLeague("Premier League", "Ethiopia")?.code, "ethiopia");
+assert.strictEqual(matchWinningLeague("Africa Cup of Nations", "Africa")?.region, "Africa (CAF)");
+assert.strictEqual(matchWinningLeague("CAF Confederation Cup", "Africa")?.level, "Continental Club Cup (2nd Tier)");
 assert.strictEqual(matchWinningLeague("League One", "England"), null);
 assert.strictEqual(matchWinningLeague("Premier League", "England"), null);
 

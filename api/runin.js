@@ -12,16 +12,16 @@ try {
 const UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
 
 const SOCCERSTATS_LEAGUES = [
-  { code: "denmark2", espnCode: "den.2", mamonSlug: "denmark-first-division", name: "Denmark First Division (NordicBet Liga)", country: "Denmark", flag: "🇩🇰", path: "denmark/1st-division/denmark2", priority: 1 },
-  { code: "iran", espnCode: "irn.1", mamonSlug: "iran-persian-gulf-pro-league", name: "Iran Persian Gulf Pro League", country: "Iran", flag: "🇮🇷", path: "iran/pro-league/iran", priority: 2 },
-  { code: "afc2", espnCode: "afc.cup", mamonSlug: "afc-champions-league-two", name: "AFC Champions League Two", country: "International", flag: "🌏", path: "international/afc-cup/afc2", priority: 3 },
-  { code: "argentina", espnCode: "arg.1", mamonSlug: "argentina-liga-profesional", name: "Argentina Primera LPF / Liga Profesional", country: "Argentina", flag: "🇦🇷", path: "argentina/liga-profesional/argentina", priority: 4 },
-  { code: "ghana", espnCode: "gha.1", mamonSlug: "ghana-premier-league", name: "Ghana Premier League", country: "Ghana", flag: "🇬🇭", path: "ghana/premier-league/ghana", priority: 5 },
-  { code: "afcon", espnCode: "caf.nations", mamonSlug: "africa-cup-of-nations", name: "Africa Cup of Nations (AFCON)", country: "Africa", flag: "🌍", path: "africa/cup-of-nations/afcon", priority: 6 },
-  { code: "cafcc", espnCode: "caf.confed", mamonSlug: "caf-confederation-cup", name: "CAF Confederation Cup", country: "Africa", flag: "🌍", path: "africa/confederation-cup/cafcc", priority: 7 },
-  { code: "morocco", espnCode: "mar.1", mamonSlug: "morocco-botola-pro", name: "Morocco League (Botola Pro)", country: "Morocco", flag: "🇲🇦", path: "morocco/botola-pro/morocco", priority: 8 },
-  { code: "southafrica", espnCode: "rsa.1", mamonSlug: "south-africa-premier-league", name: "South African League (PSL)", country: "South Africa", flag: "🇿🇦", path: "southafrica/premier-league/southafrica", priority: 9 },
-  { code: "ethiopia", espnCode: "eth.1", mamonSlug: "ethiopia-premier-league", name: "Ethiopia League", country: "Ethiopia", flag: "🇪🇹", path: "ethiopia/premier-league/ethiopia", priority: 10 }
+  { code: "denmark2", espnCode: "den.2", mamonSlug: "denmark-first-division", name: "Denmark First Division", country: "Denmark", region: "Europe (UEFA)", level: "Domestic 2nd Tier (Denmark)", flag: "🇩🇰", path: "denmark/1st-division/denmark2", priority: 1 },
+  { code: "iran", espnCode: "irn.1", mamonSlug: "iran-persian-gulf-pro-league", name: "Iran Persian Gulf Pro League", country: "Iran", region: "Asia (AFC)", level: "Domestic Top Tier (Iran)", flag: "🇮🇷", path: "iran/pro-league/iran", priority: 2 },
+  { code: "afc2", espnCode: "afc.cup", mamonSlug: "afc-champions-league-two", name: "AFC Champions League Two", country: "Asia", region: "Asia (AFC)", level: "Continental Club Cup (2nd Tier)", flag: "🌏", path: "international/afc-cup/afc2", priority: 3 },
+  { code: "argentina", espnCode: "arg.1", mamonSlug: "argentina-liga-profesional", name: "Argentina Primera LPF / Liga Profesional", country: "Argentina", region: "South America (CONMEBOL)", level: "Domestic Top Tier (Argentina)", flag: "🇦🇷", path: "argentina/liga-profesional/argentina", priority: 4 },
+  { code: "ghana", espnCode: "gha.1", mamonSlug: "ghana-premier-league", name: "Ghana Premier League", country: "Ghana", region: "Africa (CAF)", level: "Domestic Top Tier (Ghana)", flag: "🇬🇭", path: "ghana/premier-league/ghana", priority: 5 },
+  { code: "afcon", espnCode: "caf.nations", mamonSlug: "africa-cup-of-nations", name: "Africa Cup of Nations (AFCON)", country: "Africa", region: "Africa (CAF)", level: "Continental National Team Tournament", flag: "🌍", path: "africa/cup-of-nations/afcon", priority: 6 },
+  { code: "cafcc", espnCode: "caf.confed", mamonSlug: "caf-confederation-cup", name: "CAF Confederation Cup", country: "Africa", region: "Africa (CAF)", level: "Continental Club Cup (2nd Tier)", flag: "🌍", path: "africa/confederation-cup/cafcc", priority: 7 },
+  { code: "morocco", espnCode: "mar.1", mamonSlug: "morocco-botola-pro", name: "Morocco League (Botola Pro)", country: "Morocco", region: "Africa (CAF)", level: "Domestic Top Tier (Morocco)", flag: "🇲🇦", path: "morocco/botola-pro/morocco", priority: 8 },
+  { code: "southafrica", espnCode: "rsa.1", mamonSlug: "south-africa-premier-league", name: "South African League (PSL)", country: "South Africa", region: "Africa (CAF)", level: "Domestic Top Tier (South Africa)", flag: "🇿🇦", path: "southafrica/premier-league/southafrica", priority: 9 },
+  { code: "ethiopia", espnCode: "eth.1", mamonSlug: "ethiopia-premier-league", name: "Ethiopia League", country: "Ethiopia", region: "Africa (CAF)", level: "Domestic Top Tier (Ethiopia)", flag: "🇪🇹", path: "ethiopia/premier-league/ethiopia", priority: 10 }
 ];
 
 const CORE_TOP_CODES = SOCCERSTATS_LEAGUES.map((l) => l.code);

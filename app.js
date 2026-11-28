@@ -3462,16 +3462,16 @@
   }
 
   const RUNIN_QUICK_LEAGUES = [
-    { code: "denmark2", label: "Denmark First Division", country: "Denmark", flag: "🇩🇰" },
-    { code: "iran", label: "Iran Persian Gulf Pro League", country: "Iran", flag: "🇮🇷" },
-    { code: "afc2", label: "AFC Champions League Two", country: "International", flag: "🌏" },
-    { code: "argentina", label: "Argentina Liga Profesional (LPF)", country: "Argentina", flag: "🇦🇷" },
-    { code: "ghana", label: "Ghana Premier League", country: "Ghana", flag: "🇬🇭" },
-    { code: "afcon", label: "Africa Cup of Nations (AFCON)", country: "Africa", flag: "🌍" },
-    { code: "cafcc", label: "CAF Confederation Cup", country: "Africa", flag: "🌍" },
-    { code: "morocco", label: "Morocco League (Botola Pro)", country: "Morocco", flag: "🇲🇦" },
-    { code: "southafrica", label: "South African League (PSL)", country: "South Africa", flag: "🇿🇦" },
-    { code: "ethiopia", label: "Ethiopia League", country: "Ethiopia", flag: "🇪🇹" }
+    { code: "denmark2", label: "Denmark First Division", country: "Denmark", region: "Europe (UEFA)", level: "Domestic 2nd Tier (Denmark)", flag: "🇩🇰" },
+    { code: "iran", label: "Iran Persian Gulf Pro League", country: "Iran", region: "Asia (AFC)", level: "Domestic Top Tier (Iran)", flag: "🇮🇷" },
+    { code: "afc2", label: "AFC Champions League Two", country: "Asia", region: "Asia (AFC)", level: "Continental Club Cup (2nd Tier)", flag: "🌏" },
+    { code: "argentina", label: "Argentina Primera LPF / Liga Profesional", country: "Argentina", region: "South America (CONMEBOL)", level: "Domestic Top Tier (Argentina)", flag: "🇦🇷" },
+    { code: "ghana", label: "Ghana Premier League", country: "Ghana", region: "Africa (CAF)", level: "Domestic Top Tier (Ghana)", flag: "🇬🇭" },
+    { code: "afcon", label: "Africa Cup of Nations (AFCON)", country: "Africa", region: "Africa (CAF)", level: "Continental National Team Tournament", flag: "🌍" },
+    { code: "cafcc", label: "CAF Confederation Cup", country: "Africa", region: "Africa (CAF)", level: "Continental Club Cup (2nd Tier)", flag: "🌍" },
+    { code: "morocco", label: "Morocco League (Botola Pro)", country: "Morocco", region: "Africa (CAF)", level: "Domestic Top Tier (Morocco)", flag: "🇲🇦" },
+    { code: "southafrica", label: "South African League (PSL)", country: "South Africa", region: "Africa (CAF)", level: "Domestic Top Tier (South Africa)", flag: "🇿🇦" },
+    { code: "ethiopia", label: "Ethiopia League", country: "Ethiopia", region: "Africa (CAF)", level: "Domestic Top Tier (Ethiopia)", flag: "🇪🇹" }
   ];
 
   function resolveRuninStateForCode(code) {
@@ -8056,7 +8056,10 @@
           <span class="sure-pill-tag">${pool.length} MATCHES TODAY</span>
         </div>
         <h1 class="mt-2">Winning League (${escapeHtml(getTodayIso())})</h1>
-        <p>Matches from your 10 allowed leagues: <strong>Denmark First Division</strong>, <strong>Iran Persian Gulf Pro League</strong>, <strong>AFC Champions League Two</strong>, <strong>Argentina Primera LPF / Liga Profesional</strong>, <strong>Ghana Premier League</strong>, <strong>Africa Cup of Nations (AFCON)</strong>, <strong>CAF Confederation Cup</strong>, <strong>Morocco League</strong>, <strong>South African League</strong>, and <strong>Ethiopia League</strong>.</p>
+        <p>Matches from your 10 allowed competitions across Europe (UEFA), Asia (AFC), South America (CONMEBOL), and Africa (CAF).</p>
+        <div class="flex items-center gap-1.5 flex-wrap mt-2">
+          ${RUNIN_QUICK_LEAGUES.map((ql) => `<span class="sure-pill-tag" style="font-size:11px;background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.16);">${ql.flag} ${escapeHtml(ql.label)} · ${escapeHtml(ql.region)} · ${escapeHtml(ql.level)}</span>`).join("")}
+        </div>
       </div>
       ${pool.length === 0
         ? `<div class="empty-state"><h3>No matches scheduled today in these Winning Leagues</h3><p class="text-sm">Check back when fixtures from your 10 allowed leagues are on today's slate.</p></div>`

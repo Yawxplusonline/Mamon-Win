@@ -1,81 +1,111 @@
-// Config-driven Winning Leagues (strictly 4 allowed leagues)
+// Config-driven Winning Leagues (strictly 10 allowed competitions with full metadata)
 const WINNING_LEAGUES = [
   {
     key: "denmark_first_division",
-    name: "1st Division",
+    code: "denmark2",
+    name: "Denmark First Division",
     country: "Denmark",
+    region: "Europe (UEFA)",
+    level: "Domestic 2nd Tier (Denmark)",
     flag: "🇩🇰",
     order: 1,
     aliases: ["denmark first division", "danish first division", "nordicbet liga", "1st division"]
   },
   {
     key: "iran_persian_gulf",
-    name: "Persian Gulf Pro League",
+    code: "iran",
+    name: "Iran Persian Gulf Pro League",
     country: "Iran",
+    region: "Asia (AFC)",
+    level: "Domestic Top Tier (Iran)",
     flag: "🇮🇷",
     order: 2,
     aliases: ["persian gulf pro league", "iran persian gulf"]
   },
   {
     key: "afc_champions_league_two",
+    code: "afc2",
     name: "AFC Champions League Two",
-    country: "International",
+    country: "Asia",
+    region: "Asia (AFC)",
+    level: "Continental Club Cup (2nd Tier)",
     flag: "🌏",
     order: 3,
     aliases: ["afc champions league two", "afc cup"]
   },
   {
     key: "argentina_primera_lpf",
-    name: "Liga Profesional (LPF)",
+    code: "argentina",
+    name: "Argentina Primera LPF / Liga Profesional",
     country: "Argentina",
+    region: "South America (CONMEBOL)",
+    level: "Domestic Top Tier (Argentina)",
     flag: "🇦🇷",
     order: 4,
     aliases: ["primera lpf", "liga profesional", "argentina primera"]
   },
   {
     key: "ghana_premier_league",
+    code: "ghana",
     name: "Ghana Premier League",
     country: "Ghana",
+    region: "Africa (CAF)",
+    level: "Domestic Top Tier (Ghana)",
     flag: "🇬🇭",
     order: 5,
     aliases: ["ghana premier league"]
   },
   {
     key: "africa_cup_of_nations",
-    name: "Africa Cup of Nations",
+    code: "afcon",
+    name: "Africa Cup of Nations (AFCON)",
     country: "Africa",
+    region: "Africa (CAF)",
+    level: "Continental National Team Tournament",
     flag: "🌍",
     order: 6,
     aliases: ["africa cup of nations", "african cup of nations", "afcon"]
   },
   {
     key: "caf_confederation_cup",
+    code: "cafcc",
     name: "CAF Confederation Cup",
     country: "Africa",
+    region: "Africa (CAF)",
+    level: "Continental Club Cup (2nd Tier)",
     flag: "🌍",
     order: 7,
     aliases: ["caf confederation cup", "confederation cup"]
   },
   {
     key: "morocco_league",
-    name: "Morocco Botola Pro",
+    code: "morocco",
+    name: "Morocco League (Botola Pro)",
     country: "Morocco",
+    region: "Africa (CAF)",
+    level: "Domestic Top Tier (Morocco)",
     flag: "🇲🇦",
     order: 8,
     aliases: ["morocco", "botola"]
   },
   {
     key: "south_africa_league",
-    name: "South Africa Premier League",
+    code: "southafrica",
+    name: "South African League (PSL)",
     country: "South Africa",
+    region: "Africa (CAF)",
+    level: "Domestic Top Tier (South Africa)",
     flag: "🇿🇦",
     order: 9,
     aliases: ["south africa", "south african", "betway premiership", "psl"]
   },
   {
     key: "ethiopia_league",
-    name: "Ethiopia Premier League",
+    code: "ethiopia",
+    name: "Ethiopia League",
     country: "Ethiopia",
+    region: "Africa (CAF)",
+    level: "Domestic Top Tier (Ethiopia)",
     flag: "🇪🇹",
     order: 10,
     aliases: ["ethiopia", "ethiopian"]

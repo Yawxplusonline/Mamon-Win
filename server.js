@@ -380,12 +380,15 @@ const server = http.createServer(async (req, res) => {
             { market: "1X", odd: Number(o1x.toFixed(2)), pModel: pModel1X, tipLabel: `1X Double Chance (${hName} or Draw)` },
             { market: "X2", odd: Number(oX2.toFixed(2)), pModel: pModelX2, tipLabel: `X2 Double Chance (${aName} or Draw)` },
             { market: "O1.5", odd: Number(oO15.toFixed(2)), pModel: pModelO15, tipLabel: "Over 1.5 Goals" }
-          ].map((c) => ({
-            ...c,
-            fairOdd: Number((1 / c.pModel).toFixed(2)),
-            evPct: Number((((c.pModel * c.odd) - 1) * 100).toFixed(1)),
-            confidencePct: Math.round(c.pModel * 100)
-          })).sort((a, b) => (b.evPct - a.evPct) || (b.confidencePct - a.confidencePct));
+          ].map((c) => {
+            const fairOdd = Number((1 / c.pModel).toFixed(2));
+            const evPct = Number((((c.pModel * c.odd) - 1) * 100).toFixed(1));
+            const confidencePct = Math.round(c.pModel * 100);
+            let tier = "FILTERED";
+            if (confidencePct >= 76 && c.odd >= 1.15 && c.odd <= 1.65 && evPct >= 2.5) tier = "TOP_PICK";
+            else if (confidencePct >= 72 && c.odd >= 1.12 && c.odd <= 1.65 && evPct >= 0.0) tier = "LEAN";
+            return { ...c, fairOdd, evPct, confidencePct, tier, tierRank: tier === "TOP_PICK" ? 0 : tier === "LEAN" ? 1 : 2 };
+          }).sort((a, b) => (a.tierRank - b.tierRank) || (b.evPct - a.evPct) || (b.confidencePct - a.confidencePct));
 
           const bestCand = candidates[0];
           const market = bestCand.market;
@@ -396,14 +399,7 @@ const server = http.createServer(async (req, res) => {
           const fairOdd = bestCand.fairOdd;
           const evPct = bestCand.evPct;
           const confidencePct = bestCand.confidencePct;
-
-          // 3. Tier Classification (1X, X2, O1.5 best tips)
-          let tier = "FILTERED";
-          if (confidencePct >= 76 && odd >= 1.15 && odd <= 1.65 && evPct >= 2.5) {
-            tier = "TOP_PICK";
-          } else if (confidencePct >= 72 && odd >= 1.12 && odd <= 1.65 && evPct >= 0.0) {
-            tier = "LEAN";
-          }
+          let tier = bestCand.tier;
 
           const priceDrop = classifyPriceDrop(`${f.id}:${market}`, odd, tier, evPct);
           if (priceDrop.dropStatus === "VALUE_TIGHT" && tier === "TOP_PICK") {

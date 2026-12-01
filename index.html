@@ -27,20 +27,19 @@
 
           <nav class="topbar-nav" aria-label="Main" id="topbarNav">
             <a href="/" data-route="/" aria-current="page">Home</a>
-            <a href="/today" data-route="/today" class="nav-today">📅 Today</a>
-            <a href="/winning-league" data-route="/winning-league" class="nav-winning-league">🏆 Winning League</a>
             <a href="/live" data-route="/live" class="nav-live">🔴 Live</a>
-            <a href="/handicap" data-route="/handicap" class="nav-handicap">
-              <span class="handicap-pulse-dot" aria-hidden="true"></span>
-              Handicap
-            </a>
-            <a href="/dropping-odds" data-route="/dropping-odds">Drops</a>
-            <a href="/ppg" data-route="/ppg">PPG</a>
-            <a href="/run-in" data-route="/run-in" class="nav-run-in">📈 Run-In</a>
+            <a href="/winning-league" data-route="/winning-league" class="nav-winning-league">🏆 Winning Leagues</a>
+            <a href="/dropping-odds" data-route="/dropping-odds">Drop</a>
             <a href="/odds-mismatch" data-route="/odds-mismatch" class="nav-odds-mismatch">
               <span class="mismatch-badge-icon" aria-hidden="true">⚖️</span>
               Mismatch
             </a>
+            <a href="/handicap" data-route="/handicap" class="nav-handicap">
+              <span class="handicap-pulse-dot" aria-hidden="true"></span>
+              Handicap
+            </a>
+            <a href="/ppg" data-route="/ppg">PPG</a>
+            <a href="/run-in" data-route="/run-in" class="nav-run-in">📈 Run-In</a>
           </nav>
 
           <div class="topbar-actions">
@@ -169,29 +168,35 @@
           </span>
           <span class="tabbar-label">Home</span>
         </a>
-        <a class="tabbar-item" href="/today" data-route="/today">
+        <a class="tabbar-item" href="/live" data-route="/live">
           <span class="tabbar-icon">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M8 2v4M16 2v4M3 10h18"/></svg>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M16.24 7.76a6 6 0 0 1 0 8.49m-8.48-.01a6 6 0 0 1 0-8.49m11.31-2.82a10 10 0 0 1 0 14.14m-14.14 0a10 10 0 0 1 0-14.14"/></svg>
           </span>
-          <span class="tabbar-label">Today</span>
+          <span class="tabbar-label">Live</span>
+        </a>
+        <a class="tabbar-item" href="/winning-league" data-route="/winning-league">
+          <span class="tabbar-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>
+          </span>
+          <span class="tabbar-label">Winning Leagues</span>
+        </a>
+        <a class="tabbar-item" href="/dropping-odds" data-route="/dropping-odds">
+          <span class="tabbar-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M22 17l-6-6-4 4-6-6"/><path d="M16 17h6v-6"/></svg>
+          </span>
+          <span class="tabbar-label">Drop</span>
+        </a>
+        <a class="tabbar-item" href="/odds-mismatch" data-route="/odds-mismatch">
+          <span class="tabbar-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg>
+          </span>
+          <span class="tabbar-label">Mismatch</span>
         </a>
         <a class="tabbar-item" href="/handicap" data-route="/handicap">
           <span class="tabbar-icon">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18M3 12h18M6 8l6-5 6 5M6 16l6 5 6-5"/></svg>
           </span>
           <span class="tabbar-label">Handicap</span>
-        </a>
-        <a class="tabbar-item" href="/sure-odds" data-route="/sure-odds">
-          <span class="tabbar-icon">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>
-          </span>
-          <span class="tabbar-label">Sure Odds</span>
-        </a>
-        <a class="tabbar-item" href="/dropping-odds" data-route="/dropping-odds">
-          <span class="tabbar-icon">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M22 17l-6-6-4 4-6-6"/><path d="M16 17h6v-6"/></svg>
-          </span>
-          <span class="tabbar-label">Drops</span>
         </a>
         <a class="tabbar-item" href="/ppg" data-route="/ppg">
           <span class="tabbar-icon">
@@ -204,18 +209,6 @@
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l6-6 4 4 8-8"/><path d="M14 7h7v7"/></svg>
           </span>
           <span class="tabbar-label">Run-In</span>
-        </a>
-        <a class="tabbar-item" href="/worst-teams" data-route="/worst-teams">
-          <span class="tabbar-icon">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0zM12 9v4M12 17h.01"/></svg>
-          </span>
-          <span class="tabbar-label">Worst</span>
-        </a>
-        <a class="tabbar-item" href="/odds-mismatch" data-route="/odds-mismatch">
-          <span class="tabbar-icon">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg>
-          </span>
-          <span class="tabbar-label">Mismatch</span>
         </a>
       </div>
     </nav>

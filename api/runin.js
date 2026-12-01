@@ -14,14 +14,14 @@ const UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML,
 const SOCCERSTATS_LEAGUES = [
   { code: "denmark2", espnCode: "den.2", mamonSlug: "denmark-first-division", name: "Denmark First Division", country: "Denmark", region: "Europe (UEFA)", level: "Domestic 2nd Tier (Denmark)", flag: "🇩🇰", path: "denmark/1st-division/denmark2", priority: 1 },
   { code: "iran", espnCode: "irn.1", mamonSlug: "iran-persian-gulf-pro-league", name: "Iran Persian Gulf Pro League", country: "Iran", region: "Asia (AFC)", level: "Domestic Top Tier (Iran)", flag: "🇮🇷", path: "iran/pro-league/iran", priority: 2 },
-  { code: "afc2", espnCode: "afc.cup", mamonSlug: "afc-champions-league-two", name: "AFC Champions League Two", country: "Asia", region: "Asia (AFC)", level: "Continental Club Cup (2nd Tier)", flag: "🌏", path: "international/afc-cup/afc2", priority: 3 },
+  { code: "afc2", espnCode: "afc.cup", mamonSlug: "afc-champions-league-two", name: "AFC Champions League Two", country: "Asia", region: "Asia (AFC)", level: "Continental Club Cup (2nd Tier)", flag: "🌏", path: "international/afc-cup/afc2", priority: 3, noSoccerstats: true },
   { code: "argentina", espnCode: "arg.1", mamonSlug: "argentina-liga-profesional", name: "Argentina Primera LPF / Liga Profesional", country: "Argentina", region: "South America (CONMEBOL)", level: "Domestic Top Tier (Argentina)", flag: "🇦🇷", path: "argentina/liga-profesional/argentina", priority: 4 },
-  { code: "ghana", espnCode: "gha.1", mamonSlug: "ghana-premier-league", name: "Ghana Premier League", country: "Ghana", region: "Africa (CAF)", level: "Domestic Top Tier (Ghana)", flag: "🇬🇭", path: "ghana/premier-league/ghana", priority: 5 },
-  { code: "afcon", espnCode: "caf.nations", mamonSlug: "africa-cup-of-nations", name: "Africa Cup of Nations (AFCON)", country: "Africa", region: "Africa (CAF)", level: "Continental National Team Tournament", flag: "🌍", path: "africa/cup-of-nations/afcon", priority: 6 },
-  { code: "cafcc", espnCode: "caf.confed", mamonSlug: "caf-confederation-cup", name: "CAF Confederation Cup", country: "Africa", region: "Africa (CAF)", level: "Continental Club Cup (2nd Tier)", flag: "🌍", path: "africa/confederation-cup/cafcc", priority: 7 },
+  { code: "ghana", espnCode: "gha.1", mamonSlug: "ghana-premier-league", name: "Ghana Premier League", country: "Ghana", region: "Africa (CAF)", level: "Domestic Top Tier (Ghana)", flag: "🇬🇭", path: "ghana/premier-league/ghana", priority: 5, noSoccerstats: true },
+  { code: "afcon", espnCode: "caf.nations", mamonSlug: "africa-cup-of-nations", name: "Africa Cup of Nations (AFCON)", country: "Africa", region: "Africa (CAF)", level: "Continental National Team Tournament", flag: "🌍", path: "africa/cup-of-nations/afcon", priority: 6, noSoccerstats: true },
+  { code: "cafcc", espnCode: "caf.confed", mamonSlug: "caf-confederation-cup", name: "CAF Confederation Cup", country: "Africa", region: "Africa (CAF)", level: "Continental Club Cup (2nd Tier)", flag: "🌍", path: "africa/confederation-cup/cafcc", priority: 7, noSoccerstats: true },
   { code: "morocco", espnCode: "mar.1", mamonSlug: "morocco-botola-pro", name: "Morocco League (Botola Pro)", country: "Morocco", region: "Africa (CAF)", level: "Domestic Top Tier (Morocco)", flag: "🇲🇦", path: "morocco/botola-pro/morocco", priority: 8 },
   { code: "southafrica", espnCode: "rsa.1", mamonSlug: "south-africa-premier-league", name: "South African League (PSL)", country: "South Africa", region: "Africa (CAF)", level: "Domestic Top Tier (South Africa)", flag: "🇿🇦", path: "southafrica/premier-league/southafrica", priority: 9 },
-  { code: "ethiopia", espnCode: "eth.1", mamonSlug: "ethiopia-premier-league", name: "Ethiopia League", country: "Ethiopia", region: "Africa (CAF)", level: "Domestic Top Tier (Ethiopia)", flag: "🇪🇹", path: "ethiopia/premier-league/ethiopia", priority: 10 }
+  { code: "ethiopia", espnCode: "eth.1", mamonSlug: "ethiopia-premier-league", name: "Ethiopia League", country: "Ethiopia", region: "Africa (CAF)", level: "Domestic Top Tier (Ethiopia)", flag: "🇪🇹", path: "ethiopia/premier-league/ethiopia", priority: 10, noSoccerstats: true }
 ];
 
 const CORE_TOP_CODES = SOCCERSTATS_LEAGUES.map((l) => l.code);
@@ -1091,42 +1091,44 @@ async function fetchLeagueRunin(leagueCodeOrSlug, forceRefresh = false, options 
       const targetUrl = `https://www.soccerstats.com/en-gb/leagues/${meta.path}/table/runin`;
       let payload = null;
 
-      try {
-        const [runinSettled, scoreSettled] = await Promise.allSettled([
-          fetch(targetUrl, {
-            headers: {
-              "User-Agent": UA,
-              Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
-              "Accept-Language": "en-GB,en;q=0.9",
-              Referer: "https://www.soccerstats.com/en-gb/"
-            },
-            signal: AbortSignal.timeout(15000)
-          }),
-          wantScores ? fetchSoccerStatsResults(meta) : Promise.resolve(null)
-        ]);
+      if (!meta.noSoccerstats) {
+        try {
+          const [runinSettled, scoreSettled] = await Promise.allSettled([
+            fetch(targetUrl, {
+              headers: {
+                "User-Agent": UA,
+                Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+                "Accept-Language": "en-GB,en;q=0.9",
+                Referer: "https://www.soccerstats.com/en-gb/"
+              },
+              signal: AbortSignal.timeout(15000)
+            }),
+            wantScores ? fetchSoccerStatsResults(meta) : Promise.resolve(null)
+          ]);
 
-        const resp = runinSettled.status === "fulfilled" ? runinSettled.value : null;
-        const scoreRecords = scoreSettled.status === "fulfilled" ? scoreSettled.value : null;
+          const resp = runinSettled.status === "fulfilled" ? runinSettled.value : null;
+          const scoreRecords = scoreSettled.status === "fulfilled" ? scoreSettled.value : null;
 
-        if (resp && resp.ok) {
-          const html = await resp.text();
-          const { rows, summary } = parseRuninHtml(html, meta);
-          if (rows.length > 0) {
-            mergeScorelinesAndTipsIntoRows(rows, scoreRecords);
-            payload = {
-              ok: true,
-              hasScores: wantScores,
-              source: "SoccerSTATS.com Run-In Analysis",
-              sourceUrl: targetUrl,
-              fetchedAt: new Date().toISOString(),
-              league: meta,
-              summary,
-              table: rows
-            };
+          if (resp && resp.ok) {
+            const html = await resp.text();
+            const { rows, summary } = parseRuninHtml(html, meta);
+            if (rows.length > 0) {
+              mergeScorelinesAndTipsIntoRows(rows, scoreRecords);
+              payload = {
+                ok: true,
+                hasScores: wantScores,
+                source: "SoccerSTATS.com Run-In Analysis",
+                sourceUrl: targetUrl,
+                fetchedAt: new Date().toISOString(),
+                league: meta,
+                summary,
+                table: rows
+              };
+            }
           }
+        } catch {
+          // Fall through cleanly to ESPN schedule Run-In engine
         }
-      } catch {
-        // Fall through cleanly to ESPN schedule Run-In engine
       }
 
       if (!payload) {
@@ -1134,10 +1136,81 @@ async function fetchLeagueRunin(leagueCodeOrSlug, forceRefresh = false, options 
           payload = await fetchEspnRuninFallback(meta, { fastMatrixOnly: fastMatrixOnFallback });
           payload.hasScores = wantScores;
         } catch (fbErr) {
-          if (cached && Array.isArray(cached.payload?.table) && cached.payload.table.length > 0) {
-            return { ...cached.payload, cache: "STALE" };
+          // Final fallback via unified standings API (e.g. Ethiopia via TheSportsDB)
+          try {
+            const standingsApi = require("./standings");
+            const stRes = await standingsApi.fetchLeagueStandings(meta.mamonSlug || meta.code);
+            if (stRes?.ok && Array.isArray(stRes.rows) && stRes.rows.length > 0) {
+              const teamsList = stRes.rows.map((r) => ({
+                id: r.espnId || r.team,
+                rank: r.pos,
+                team: r.customName,
+                gp: r.mp,
+                w: r.w,
+                d: r.d,
+                l: r.l,
+                pts: r.pts,
+                ppg: r.ppg,
+                homePpg: Math.min(3, Math.round((r.ppg + 0.15) * 100) / 100),
+                awayPpg: Math.max(0.2, Math.round((r.ppg - 0.15) * 100) / 100)
+              }));
+              const rows = teamsList.map((team) => {
+                const mat = buildMatrixOpponentsForTeam(team, teamsList);
+                const avgPpg = (arr, def) => {
+                  const vals = arr.map((x) => x.oppVenuePpg).filter((v) => Number.isFinite(v));
+                  return vals.length ? Math.round((vals.reduce((a, b) => a + b, 0) / vals.length) * 100) / 100 : def;
+                };
+                const playedPpg = avgPpg(mat.playedOpps, 1.34);
+                const remainingPpg = avgPpg(mat.remainingOpps, 1.32);
+                const diffPct = playedPpg > 0 ? Math.max(-65, Math.min(65, Math.round(((playedPpg - remainingPpg) / Math.max(1.10, playedPpg)) * 100))) : 0;
+                const rowObj = {
+                  rank: team.rank,
+                  team: team.team,
+                  teamNormalized: normalizeTeamKey(team.team),
+                  teamUrl: "",
+                  leagueCode: meta.code,
+                  espnCode: meta.espnCode,
+                  leagueName: meta.name,
+                  country: meta.country,
+                  gp: team.gp,
+                  w: team.w,
+                  d: team.d,
+                  l: team.l,
+                  pts: team.pts,
+                  ppg: team.ppg,
+                  playedPpg,
+                  remainingPpg,
+                  remainingBarPct: Math.min(100, Math.round((remainingPpg / 3) * 1000) / 10),
+                  diffPct,
+                  diffLabel: `${diffPct > 0 ? "+" : ""}${diffPct}%`,
+                  verdict: diffPct > 0 ? "FAVORABLE" : diffPct < 0 ? "TOUGH" : "BALANCED",
+                  playedOpponents: mat.playedOpps,
+                  remainingOpponents: mat.remainingOpps
+                };
+                rowObj.tip = computeRuninTip(rowObj);
+                return rowObj;
+              });
+              payload = {
+                ok: true,
+                isFallback: true,
+                hasScores: false,
+                source: `${stRes.source} Run-In Engine`,
+                sourceUrl: targetUrl,
+                fetchedAt: new Date().toISOString(),
+                league: meta,
+                summary: { matchesPlayed: Math.round(rows.reduce((a, r) => a + r.gp, 0) / 2), totalMatches: rows.length * 10, progressPct: "Live" },
+                table: rows
+              };
+            }
+          } catch {
+            // Fall through to stale check
           }
-          throw fbErr;
+          if (!payload) {
+            if (cached && Array.isArray(cached.payload?.table) && cached.payload.table.length > 0) {
+              return { ...cached.payload, cache: "STALE" };
+            }
+            throw fbErr;
+          }
         }
       }
 

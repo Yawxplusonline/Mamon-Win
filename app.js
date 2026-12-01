@@ -2792,6 +2792,28 @@
     `;
   }
 
+  const standingsFetchAttempted = new Set();
+  const standingsFetchLoading = new Set();
+
+  function ensureStandingsLoaded(slug, forceRefresh = false) {
+    if (!slug || !RT?.fetchLeagueStandings) return;
+    if (!forceRefresh && (standingsFetchLoading.has(slug) || standingsFetchAttempted.has(slug))) return;
+    standingsFetchAttempted.add(slug);
+    standingsFetchLoading.add(slug);
+    RT.fetchLeagueStandings(slug, forceRefresh)
+      .catch(() => false)
+      .finally(() => {
+        standingsFetchLoading.delete(slug);
+        scheduleRenderMainContent();
+      });
+  }
+
+  if (typeof window !== "undefined") {
+    window.addEventListener("mamon:standings-updated", () => {
+      scheduleRenderMainContent();
+    });
+  }
+
   function renderStandingsPanel(forcedSlug = null) {
     const standingsTabs = [
       { slug: "denmark-first-division", label: "🇩🇰 Denmark First Division", code: "denmark2" },
@@ -2809,30 +2831,112 @@
     const tabMeta = standingsTabs.find((t) => t.slug === activeSlug) || standingsTabs[0];
     const lg = getLeagueInfo(activeSlug);
     const displayLgName = lg?.name && lg.name !== activeSlug ? lg.name : tabMeta.label.replace(/^[^\s]+\s/, "");
-    let rows = (DATA.STANDINGS && DATA.STANDINGS[activeSlug]) || [];
+    const stMeta = DATA.STANDINGS_META?.[activeSlug] || null;
+
+    let rows = Array.isArray(DATA.STANDINGS?.[activeSlug]) ? DATA.STANDINGS[activeSlug] : [];
     if (rows.length === 0 && tabMeta.code && RT?.getLeagueRuninCached) {
       const rtTable = RT.getLeagueRuninCached(tabMeta.code)?.table || [];
       if (rtTable.length > 0) {
-        rows = rtTable.map((r, i) => ({
-          rank: r.pos || r.rank || i + 1,
-          teamName: r.team || r.teamName || "Club",
-          played: r.pld || r.played || 0,
-          won: r.w || r.won || 0,
-          draw: r.d || r.draw || 0,
-          lost: r.l || r.lost || 0,
-          gf: r.gf || 0,
-          ga: r.ga || 0,
-          gd: r.gd ?? ((r.gf || 0) - (r.ga || 0)),
-          points: r.pts || r.points || 0
-        }));
+        rows = rtTable.map((r, i) => {
+          const mp = Number(r.gp ?? r.pld ?? r.played ?? 0) || 0;
+          const w = Number(r.w ?? r.won ?? 0) || 0;
+          const d = Number(r.d ?? r.draw ?? 0) || 0;
+          const l = Number(r.l ?? r.lost ?? 0) || 0;
+          const gf = Number.isFinite(Number(r.gf)) ? Number(r.gf) : null;
+          const ga = Number.isFinite(Number(r.ga)) ? Number(r.ga) : null;
+          const gdNum = gf !== null && ga !== null ? gf - ga : null;
+          const pts = Number(r.pts ?? r.points ?? (w * 3 + d)) || 0;
+          const ppg = Number.isFinite(Number(r.ppg)) ? Number(r.ppg) : (mp > 0 ? Math.round((pts / mp) * 100) / 100 : 0);
+          return {
+            pos: Number(r.rank ?? r.pos ?? i + 1) || (i + 1),
+            team: `ri-${tabMeta.code}-${i + 1}`,
+            customName: r.team || r.teamName || "Club",
+            logo: "",
+            mp,
+            w,
+            d,
+            l,
+            gf,
+            ga,
+            gd: gdNum !== null ? (gdNum > 0 ? `+${gdNum}` : String(gdNum)) : "-",
+            pts,
+            ppg,
+            group: "",
+            zone: (i + 1) <= 3 ? "ucl" : (rtTable.length >= 10 && (i + 1) >= rtTable.length - 2) ? "rel" : ""
+          };
+        });
       }
     }
 
+    if (rows.length === 0 && !standingsFetchAttempted.has(activeSlug)) {
+      setTimeout(() => ensureStandingsLoaded(activeSlug, false), 0);
+    }
+
+    const isFetchingThis = standingsFetchLoading.has(activeSlug) || (isLoadingRealtime && rows.length === 0);
+    const hasGroups = rows.some((r) => Boolean(r.group));
+
+    const renderRowHtml = (r, idx) => {
+      const t = getTeam(r.team, r.customName || r.teamName || "Club", r.logo || "");
+      const posVal = Number(r.pos ?? r.rank ?? idx + 1) || (idx + 1);
+      const mpVal = Number(r.mp ?? r.played ?? 0) || 0;
+      const wVal = Number(r.w ?? r.won ?? 0) || 0;
+      const dVal = Number(r.d ?? r.draw ?? 0) || 0;
+      const lVal = Number(r.l ?? r.lost ?? 0) || 0;
+      const ptsVal = Number(r.pts ?? r.points ?? 0) || 0;
+      const gfDisplay = r.gf !== null && r.gf !== undefined && r.gf !== "" ? r.gf : "-";
+      const gaDisplay = r.ga !== null && r.ga !== undefined && r.ga !== "" ? r.ga : "-";
+      const gdDisplay = r.gd !== null && r.gd !== undefined && r.gd !== "" ? String(r.gd) : "-";
+      const zoneClass = r.zone ? ` zone-${r.zone}` : "";
+      const ppgVal = Number.isFinite(Number(r.ppg)) ? Number(r.ppg) : (mpVal > 0 ? ptsVal / mpVal : 0);
+      return `
+        <tr>
+          <td><span class="standings-pos${zoneClass}">${posVal}</span></td>
+          <td>
+            <div class="flex items-center gap-2">
+              ${crestImg(t.logo, t.name, t.color, 18)}
+              <span class="font-semibold text-sm">${escapeHtml(t.name)}</span>
+            </div>
+          </td>
+          <td class="num">${mpVal}</td>
+          <td class="num">${wVal}</td>
+          <td class="num">${dVal}</td>
+          <td class="num">${lVal}</td>
+          <td class="num">${escapeHtml(String(gfDisplay))}</td>
+          <td class="num">${escapeHtml(String(gaDisplay))}</td>
+          <td class="num">${escapeHtml(gdDisplay)}</td>
+          <td class="num font-bold text-brand">${ptsVal}</td>
+          <td class="num font-mono font-semibold">${ppgVal.toFixed(2)}</td>
+        </tr>
+      `;
+    };
+
+    let tbodyHtml = "";
+    if (hasGroups) {
+      let lastGroup = null;
+      tbodyHtml = rows
+        .map((r, idx) => {
+          const grpHeader = r.group && r.group !== lastGroup
+            ? `<tr class="standings-group-row"><td colspan="11" style="background:rgba(10,123,92,0.12);color:var(--brand);font-weight:800;font-size:11.5px;letter-spacing:0.04em;text-transform:uppercase;padding:7px 12px;">${escapeHtml(r.group)}</td></tr>`
+            : "";
+          lastGroup = r.group;
+          return grpHeader + renderRowHtml(r, idx);
+        })
+        .join("");
+    } else {
+      tbodyHtml = rows.map(renderRowHtml).join("");
+    }
+
+    const sourceBadge = stMeta?.source
+      ? `<span class="text-xs font-mono text-muted" style="margin-left:auto;margin-right:8px;">${escapeHtml(stMeta.source)} · ${rows.length} teams</span>`
+      : (rows.length > 0 ? `<span class="text-xs font-mono text-muted" style="margin-left:auto;margin-right:8px;">${rows.length} teams</span>` : "");
+
     return `
-      <section class="panel">
+      <section class="panel" id="liveStandingsPanel">
         <div class="panel-header">
           <span class="crest-backed" style="width:20px;height:20px;">${crestImg(lg.logo, displayLgName, "#0A7B5C", 20)}</span>
           <h2>${forcedSlug ? `${escapeHtml(displayLgName)} Live Standings` : "Live League Standings"}</h2>
+          ${sourceBadge}
+          <button type="button" class="btn-subtle text-xs" data-standings-refresh="${escapeHtml(activeSlug)}" title="Refresh live standings for ${escapeHtml(displayLgName)}">${isFetchingThis ? "⏳ Syncing..." : "↻ Refresh"}</button>
           <a class="see-all" href="/competitions/${escapeHtml(activeSlug)}" data-route="/competitions/${escapeHtml(activeSlug)}">Competition Hub</a>
         </div>
         ${
@@ -2846,7 +2950,7 @@
         }
         ${
           rows.length === 0
-            ? `<div class="p-4 text-xs text-muted">${isLoadingRealtime ? "Loading live table from ESPN..." : "Standings unavailable for this cup/fixture window — check active fixtures above."}</div>`
+            ? `<div class="p-4 text-xs text-muted">${isFetchingThis ? `Loading live standings for ${escapeHtml(displayLgName)}...` : `Standings currently unavailable for ${escapeHtml(displayLgName)} — click ↻ Refresh above to retry.`}</div>`
             : `<div class="standings-table-wrap">
                 <table class="standings-table">
                   <thead>
@@ -2865,34 +2969,7 @@
                     </tr>
                   </thead>
                   <tbody>
-                    ${rows
-                      .slice(0, 12)
-                      .map((r) => {
-                        const t = getTeam(r.team, r.customName);
-                        const zoneClass = r.zone ? ` zone-${r.zone}` : "";
-                        const ppgVal = Number.isFinite(r.ppg) ? r.ppg : (r.mp > 0 ? r.pts / r.mp : 0);
-                        return `
-                          <tr>
-                            <td><span class="standings-pos${zoneClass}">${r.pos}</span></td>
-                            <td>
-                              <div class="flex items-center gap-2">
-                                ${crestImg(t.logo, t.name, t.color, 18)}
-                                <span class="font-semibold text-sm">${escapeHtml(t.name)}</span>
-                              </div>
-                            </td>
-                            <td class="num">${r.mp}</td>
-                            <td class="num">${r.w}</td>
-                            <td class="num">${r.d}</td>
-                            <td class="num">${r.l}</td>
-                            <td class="num">${r.gf ?? "-"}</td>
-                            <td class="num">${r.ga ?? "-"}</td>
-                            <td class="num">${escapeHtml(r.gd)}</td>
-                            <td class="num font-bold text-brand">${r.pts}</td>
-                            <td class="num font-mono font-semibold">${ppgVal.toFixed(2)}</td>
-                          </tr>
-                        `;
-                      })
-                      .join("")}
+                    ${tbodyHtml}
                   </tbody>
                 </table>
               </div>`
@@ -9474,7 +9551,7 @@
     }
 
     // Fast-path: Skip inert elements (backgrounds, containers, plain text) in 0.05ms (zero cascade latency)
-    const actionable = e.target.closest("button, a, input, select, textarea, [data-route], [data-filter], [data-date], [data-match-id], [data-news-id], [data-legal], [data-select-tier], [data-drop-filter], [data-ppg-cat], [data-sport-filter], [data-stat-market], [data-statprops-cat], [data-statprops-filter], [data-statprops-refresh], [data-tier-jump], [data-runin-sport], [data-runin-league], [data-runin-filter], [data-runin-refresh], [data-toggle-runin-team], [data-strong-filter], [data-worst-filter], [data-intel-tab], [data-power-cat], [data-mismatch-cat], [data-rescan-bookmakers], [data-handicap-filter], [data-special-tab], [data-special-filter], [data-2h-tab], [data-2h-filter], [data-2h-today-filter], [data-2h-today-sort], [data-2h-refresh], [data-copy-tip], [data-copy-gameid], [data-quick-stake], [data-regen-slip], [data-toggle-factors], [data-hydrate-match], [data-follow-club], [data-follow-league], [data-standings-tab], [data-runin-tip-copy], [data-toggle-all-countries], [data-close-modal], [data-match-tab], #settingsBtn, #toggleThemeBtn, #toggleTickerBtn, #refreshMatchesBtn, #copySureSlipBtn, #expandAllFactorsBtn, #modalBackdrop");
+    const actionable = e.target.closest("button, a, input, select, textarea, [data-route], [data-filter], [data-date], [data-match-id], [data-news-id], [data-legal], [data-select-tier], [data-drop-filter], [data-ppg-cat], [data-sport-filter], [data-stat-market], [data-statprops-cat], [data-statprops-filter], [data-statprops-refresh], [data-tier-jump], [data-runin-sport], [data-runin-league], [data-runin-filter], [data-runin-refresh], [data-toggle-runin-team], [data-strong-filter], [data-worst-filter], [data-intel-tab], [data-power-cat], [data-mismatch-cat], [data-rescan-bookmakers], [data-handicap-filter], [data-special-tab], [data-special-filter], [data-2h-tab], [data-2h-filter], [data-2h-today-filter], [data-2h-today-sort], [data-2h-refresh], [data-copy-tip], [data-copy-gameid], [data-quick-stake], [data-regen-slip], [data-toggle-factors], [data-hydrate-match], [data-follow-club], [data-follow-league], [data-standings-tab], [data-standings-refresh], [data-runin-tip-copy], [data-toggle-all-countries], [data-close-modal], [data-match-tab], #settingsBtn, #toggleThemeBtn, #toggleTickerBtn, #refreshMatchesBtn, #copySureSlipBtn, #expandAllFactorsBtn, #modalBackdrop");
     if (!actionable) {
       if (!e.target.closest("#settingsMenu") && !e.target.closest("#settingsBtn")) {
         const sm = document.getElementById("settingsMenu");
@@ -10055,8 +10132,21 @@
     // Standings tab
     const standingsTab = e.target.closest("[data-standings-tab]");
     if (standingsTab) {
-      state.standingsLeague = standingsTab.getAttribute("data-standings-tab");
+      const nextSlug = standingsTab.getAttribute("data-standings-tab");
+      state.standingsLeague = nextSlug;
       saveState();
+      if (!Array.isArray(DATA.STANDINGS?.[nextSlug]) || DATA.STANDINGS[nextSlug].length === 0) {
+        ensureStandingsLoaded(nextSlug, false);
+      }
+      scheduleRenderMainContent();
+      return;
+    }
+
+    // Standings refresh button
+    const standingsRefreshBtn = e.target.closest("[data-standings-refresh]");
+    if (standingsRefreshBtn) {
+      const targetSlug = standingsRefreshBtn.getAttribute("data-standings-refresh") || state.standingsLeague;
+      ensureStandingsLoaded(targetSlug, true);
       scheduleRenderMainContent();
       return;
     }

@@ -4696,15 +4696,168 @@ window.MAMON_REALTIME = (() => {
   }
 
   let deferredStandingsLoaded = false;
+  const standingsInFlightBySlug = new Map();
+  let allStandingsPromise = null;
+
+  function ingestStandingsLeaguePayload(slug, payload) {
+    if (!slug || !payload || !Array.isArray(payload.rows) || payload.rows.length === 0) return false;
+    if (!DATA.STANDINGS) DATA.STANDINGS = {};
+    if (!DATA.STANDINGS_META) DATA.STANDINGS_META = {};
+    if (!DATA.TEAMS) DATA.TEAMS = {};
+
+    const lgMeta = ESPN_LEAGUES.find((x) => x.slug === slug) || { code: payload.league?.espnCode || "", slug };
+    const isDomestic = !String(lgMeta.code || "").startsWith("uefa.") && !String(lgMeta.code || "").startsWith("caf.") && !String(lgMeta.code || "").startsWith("afc.");
+
+    const normalizedRows = payload.rows.map((r, idx) => {
+      const pos = Number(r.pos) || idx + 1;
+      const mp = Number(r.mp) || 0;
+      const w = Number(r.w) || 0;
+      const d = Number(r.d) || 0;
+      const l = Number(r.l) || 0;
+      const gf = Number.isFinite(Number(r.gf)) ? Number(r.gf) : 0;
+      const ga = Number.isFinite(Number(r.ga)) ? Number(r.ga) : 0;
+      const gdNum = Number.isFinite(Number(r.gdNum)) ? Number(r.gdNum) : (gf - ga);
+      const pts = Number.isFinite(Number(r.pts)) ? Number(r.pts) : (w * 3 + d);
+      const ppg = Number.isFinite(Number(r.ppg)) ? Number(r.ppg) : (mp > 0 ? Math.round((pts / mp) * 100) / 100 : 0);
+      const teamName = String(r.customName || r.teamName || "Club").trim();
+      const tid = String(r.espnId || "");
+      const key = r.team || (tid ? `espn-${tid}` : `st-${slug}-${idx + 1}`);
+      const logo = r.logo || DATA.TEAMS[key]?.logo || "";
+
+      DATA.TEAMS[key] = {
+        ...(DATA.TEAMS[key] || {}),
+        key,
+        ...(tid ? { espnId: tid } : {}),
+        name: teamName,
+        short: r.shortName || teamName.slice(0, 3).toUpperCase(),
+        color: DATA.TEAMS[key]?.color || "#0A7B5C",
+        logo,
+        league: slug
+      };
+
+      if (tid) {
+        const stRecord = {
+          rank: pos,
+          mp, w, d, l, gf, ga,
+          gd: gdNum,
+          pts,
+          ppg,
+          rc: 0,
+          teamName,
+          shortName: r.shortName || teamName.slice(0, 3).toUpperCase(),
+          espnCode: lgMeta.code || "",
+          leagueSlug: slug,
+          isUEFA: !isDomestic
+        };
+        const existingSt = standingsByTeamId.get(tid);
+        if (!existingSt || (isDomestic && existingSt.isUEFA) || (!existingSt.isUEFA && mp > existingSt.mp)) {
+          standingsByTeamId.set(tid, stRecord);
+        }
+        standingsByTeamId.set(`${slug}:${tid}`, stRecord);
+      }
+
+      return {
+        pos,
+        team: key,
+        customName: teamName,
+        logo,
+        mp,
+        w,
+        d,
+        l,
+        gf,
+        ga,
+        gd: r.gd || (gdNum > 0 ? `+${gdNum}` : String(gdNum)),
+        gdNum,
+        pts,
+        ppg,
+        group: r.group || "",
+        form: [],
+        zone: r.zone || ""
+      };
+    });
+
+    DATA.STANDINGS[slug] = normalizedRows;
+    DATA.STANDINGS_META[slug] = {
+      source: payload.source || "Live Standings",
+      fetchedAt: payload.fetchedAt || new Date().toISOString(),
+      groups: Array.isArray(payload.groups) ? payload.groups : [],
+      rowCount: normalizedRows.length
+    };
+    return true;
+  }
+
+  function emitStandingsUpdated(slug = "ALL") {
+    if (typeof window !== "undefined" && typeof window.dispatchEvent === "function") {
+      try {
+        window.dispatchEvent(new CustomEvent("mamon:standings-updated", { detail: { slug } }));
+      } catch {
+        // Ignore non-browser environments
+      }
+    }
+  }
+
+  async function fetchLeagueStandings(slugOrCode, forceRefresh = false) {
+    const q = String(slugOrCode || "denmark-first-division").trim().toLowerCase();
+    const meta = ESPN_LEAGUES.find((x) => x.slug === q || x.code === q) || { slug: q };
+    const slug = meta.slug;
+
+    if (!forceRefresh && standingsInFlightBySlug.has(slug)) {
+      return standingsInFlightBySlug.get(slug);
+    }
+
+    const promise = (async () => {
+      try {
+        const res = await fetch(`/api/standings?league=${encodeURIComponent(slug)}${forceRefresh ? "&refresh=1" : ""}`);
+        if (!res.ok) return false;
+        const json = await res.json();
+        const targetSlug = json?.league?.slug || slug;
+        const ok = ingestStandingsLeaguePayload(targetSlug, json);
+        if (ok) emitStandingsUpdated(targetSlug);
+        return ok;
+      } catch {
+        return false;
+      } finally {
+        standingsInFlightBySlug.delete(slug);
+      }
+    })();
+
+    standingsInFlightBySlug.set(slug, promise);
+    return promise;
+  }
+
+  async function fetchAllSystemStandings(forceRefresh = false) {
+    if (!forceRefresh && allStandingsPromise) return allStandingsPromise;
+
+    allStandingsPromise = (async () => {
+      try {
+        const res = await fetch(`/api/standings?all=1${forceRefresh ? "&refresh=1" : ""}`);
+        if (!res.ok) return 0;
+        const json = await res.json();
+        const leaguesObj = json?.leagues || {};
+        let loaded = 0;
+        for (const [slug, payload] of Object.entries(leaguesObj)) {
+          if (ingestStandingsLeaguePayload(slug, payload)) loaded++;
+        }
+        if (loaded > 0) emitStandingsUpdated("ALL");
+        return loaded;
+      } catch {
+        return 0;
+      } finally {
+        allStandingsPromise = null;
+      }
+    })();
+
+    return allStandingsPromise;
+  }
+
   async function fetchStandingsAndInjuries(initialFast = true) {
-    // Cold start fast-path: Only fetch top 4 flagship domestic leagues to prevent HTTP socket exhaustion
-    const standingsTargets = initialFast ? ESPN_LEAGUES.slice(0, 4) : ESPN_LEAGUES.slice(0, 18);
-    const newsTargets = initialFast ? [] : ESPN_LEAGUES.slice(0, 6);
+    const newsTargets = initialFast ? [] : ESPN_LEAGUES.filter((l) => ["afc.cup", "arg.1", "gha.1", "caf.nations", "caf.confed", "rsa.1"].includes(l.code));
 
     const newsPromise = newsTargets.length === 0 ? Promise.resolve() : Promise.all(
       newsTargets.map(async (lgMeta) => {
         try {
-          const nRes = await fetchJson(`https://site.api.espn.com/apis/site/v2/sports/soccer/${lgMeta.code}/news?limit=25`, 4500);
+          const nRes = await fetchJson(`https://site.api.espn.com/apis/site/v2/sports/soccer/${lgMeta.code}/news?limit=15`, 4500);
           if (Array.isArray(nRes?.articles)) {
             newsByLeague.set(lgMeta.code, nRes.articles);
           }
@@ -4714,96 +4867,15 @@ window.MAMON_REALTIME = (() => {
       })
     );
 
-      const standingsPromiseAll = Promise.all(
-      standingsTargets.map(async (lgMeta) => {
-        try {
-          const stRes = await fetchJson(`https://site.api.espn.com/apis/v2/sports/soccer/${lgMeta.code}/standings`, 4500);
-          if (!stRes || stRes.blocked || stRes.ok === false) return;
-
-          const entries = stRes?.children?.[0]?.standings?.entries || stRes?.standings?.entries || [];
-          if (entries.length === 0) return;
-
-          const tableRows = entries.map((entry, idx) => {
-            const stMap = new Map((entry.stats || []).map((s) => [s.abbreviation || s.name, s.value]));
-            const tid = String(entry.team?.id || "");
-            const key = `espn-${tid}`;
-            const logo = entry.team?.logos?.[0]?.href || "";
-
-            DATA.TEAMS[key] = {
-              ...(DATA.TEAMS[key] || {}),
-              key,
-              espnId: tid,
-              name: entry.team?.displayName || entry.team?.name || entry.team || "Club",
-              short: entry.team?.abbreviation || "FC",
-              color: "#0A7B5C",
-              logo,
-              league: lgMeta.slug
-            };
-
-            const mp = stMap.get("GP") ?? stMap.get("gamesPlayed") ?? 0;
-            const w = stMap.get("W") ?? stMap.get("wins") ?? 0;
-            const d = stMap.get("D") ?? stMap.get("ties") ?? 0;
-            const l = stMap.get("L") ?? stMap.get("losses") ?? 0;
-            const gf = stMap.get("F") ?? stMap.get("pointsFor") ?? 0;
-            const ga = stMap.get("A") ?? stMap.get("pointsAgainst") ?? 0;
-            const gdVal = stMap.get("GD") ?? stMap.get("pointDifferential") ?? (gf - ga);
-            const pts = stMap.get("P") ?? stMap.get("points") ?? (w * 3 + d);
-            const rank = stMap.get("R") ?? stMap.get("rank") ?? idx + 1;
-            const rc = stMap.get("RC") ?? stMap.get("redCards") ?? 0;
-            const ppg = mp > 0 ? Math.round((pts / mp) * 100) / 100 : 0;
-
-            const teamDisplayName = String(entry.team?.displayName || entry.team?.name || "Club").trim();
-            const teamShortName = String(entry.team?.shortDisplayName || entry.team?.abbreviation || "").trim();
-
-            const existingSt = standingsByTeamId.get(tid);
-            const isDomestic = !lgMeta.code.startsWith("uefa.");
-            if (!existingSt || (isDomestic && existingSt.isUEFA) || (!existingSt.isUEFA && mp > existingSt.mp)) {
-              standingsByTeamId.set(tid, {
-                rank, mp, w, d, l, gf, ga, gd: gdVal, pts, ppg, rc,
-                teamName: teamDisplayName,
-                shortName: teamShortName,
-                espnCode: lgMeta.code,
-                leagueSlug: lgMeta.slug,
-                isUEFA: !isDomestic
-              });
-            }
-            standingsByTeamId.set(`${lgMeta.slug}:${tid}`, {
-              rank, mp, w, d, l, gf, ga, gd: gdVal, pts, ppg, rc,
-              teamName: teamDisplayName,
-              shortName: teamShortName,
-              espnCode: lgMeta.code,
-              leagueSlug: lgMeta.slug,
-              isUEFA: !isDomestic
-            });
-
-            return {
-              pos: rank,
-              team: key,
-              customName: entry.team?.displayName || entry.team?.name || "Club",
-              mp, w, d, l, gf, ga,
-              gd: gdVal > 0 ? `+${gdVal}` : String(gdVal),
-              pts,
-              ppg,
-              form: [],
-              zone: rank <= 4 ? "ucl" : rank <= 6 ? "uel" : rank >= entries.length - 2 ? "rel" : ""
-            };
-          });
-
-          DATA.STANDINGS[lgMeta.slug] = tableRows;
-        } catch {
-          // Ignore single league standing hiccup
-        }
-      })
-    );
-
+    // Fetch all 10 allowed league standings via unified backend endpoint (ESPN + SoccerSTATS + TheSportsDB)
+    const standingsPromiseAll = fetchAllSystemStandings(false);
     await Promise.all([newsPromise, standingsPromiseAll]);
 
-    // Schedule remaining deferred standings after cold start so main thread and network are free
     if (initialFast && !deferredStandingsLoaded && typeof setTimeout !== "undefined") {
       deferredStandingsLoaded = true;
       setTimeout(() => {
         fetchStandingsAndInjuries(false).catch(() => {});
-      }, 4000);
+      }, 4500);
     }
   }
 
@@ -8187,6 +8259,8 @@ window.MAMON_REALTIME = (() => {
     syncTopRuninTables,
     fetchLeagueRuninData,
     getLeagueRuninCached,
+    fetchLeagueStandings,
+    fetchAllSystemStandings,
     buildFallbackRuninTable,
     computeLiveInPlayGoalRadar,
     fetchSecondHalfAnalytics,

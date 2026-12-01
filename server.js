@@ -10,6 +10,7 @@ const handleSecondHalfProxy = require("./api/secondhalf");
 const handleStatPropsProxy = require("./api/statprops");
 const handleFootyMetricsProxy = require("./api/footymetrics");
 const handleHistoryProxy = require("./api/history");
+const handleStandingsProxy = require("./api/standings");
 
 const PORT = Number(process.env.PORT || 8080);
 const HOST = process.env.HOST || "127.0.0.1";
@@ -284,6 +285,10 @@ const server = http.createServer(async (req, res) => {
     }
     if (reqUrl.pathname === "/api/espn") {
       await handleEspnProxy(req, res);
+      return;
+    }
+    if (reqUrl.pathname === "/api/standings") {
+      await handleStandingsProxy(req, res);
       return;
     }
     if (reqUrl.pathname === "/api/weather") {

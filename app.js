@@ -924,8 +924,7 @@
     const h = window.location.hash.replace(/^#/, "");
     if (!h || !h.startsWith("/")) return "/";
     if (h === "/game-points") return "/sure-odds";
-    if (h === "/community") return "/strong-teams";
-    if (h === "/power-picks" || h === "/strong-teams-today") return "/strong-teams";
+    if (h === "/community" || h === "/power-picks" || h === "/strong-teams-today" || h === "/strong-teams" || h === "/upcoming" || h === "/upcoming-games") return "/";
     if (h === "/worst-teams-today") return "/worst-teams";
     if (h === "/ppg-intelligence" || h === "/points-per-game") return "/ppg";
     if (h === "/runin" || h === "/run-in-analysis" || h.startsWith("/run-in?") || h.startsWith("/runin?")) {
@@ -1039,26 +1038,13 @@
       route = "/run-in";
     }
     if (route === "/runin" || route === "/run-in-analysis") route = "/run-in";
-    if (route.startsWith("/strong-teams?")) {
-      const q = new URLSearchParams(route.split("?")[1]);
-      if (q.get("cat")) state.activeStrongFilter = q.get("cat").toUpperCase();
-      route = "/strong-teams";
+    if (route === "/strong-teams" || route.startsWith("/strong-teams?") || route === "/community" || route === "/strong-teams-today" || route === "/power-picks" || route.startsWith("/power-picks?") || route === "/upcoming" || route === "/upcoming-games") {
+      route = "/";
     }
     if (route.startsWith("/worst-teams?")) {
       const q = new URLSearchParams(route.split("?")[1]);
       if (q.get("cat")) state.activeWorstFilter = q.get("cat").toUpperCase();
       route = "/worst-teams";
-    }
-    if (route.startsWith("/power-picks?")) {
-      const q = new URLSearchParams(route.split("?")[1]);
-      const cat = q.get("cat")?.toUpperCase();
-      if (cat === "WORST_HOME" || cat === "WORST_AWAY") {
-        state.activeWorstFilter = cat;
-        route = "/worst-teams";
-      } else {
-        if (cat) state.activeStrongFilter = cat;
-        route = "/strong-teams";
-      }
     }
     if (route.startsWith("/odds-mismatch?")) {
       const q = new URLSearchParams(route.split("?")[1]);
@@ -1069,12 +1055,11 @@
       state.matchFilter = "LIVE";
       route = "/live";
     }
-    if (route === "/upcoming" || route === "/matches") {
+    if (route === "/matches") {
       state.matchFilter = "SCHEDULED";
-      route = "/upcoming";
+      route = "/matches";
     }
     if (route === "/game-points") route = "/sure-odds";
-    if (route === "/community" || route === "/strong-teams-today" || route === "/power-picks") route = "/strong-teams";
     if (route === "/worst-teams-today") route = "/worst-teams";
     state.route = route;
     if (push) {
@@ -2696,7 +2681,7 @@
               <span style="font-size:32px;">🔴</span>
               <h3>No live ${escapeHtml(spDef.label)} matches in play right now</h3>
               <p class="text-sm">Live scores and minutes update automatically as soon as games kick off.</p>
-              <a href="/upcoming" data-route="/upcoming" class="analyze-inline-btn mt-3">View Upcoming Fixtures (${schedCount}) &rarr;</a>
+              <a href="/today" data-route="/today" class="analyze-inline-btn mt-3">View Today's Games (${schedCount}) &rarr;</a>
             </div>
           `;
         } else if (state.matchFilter === "FT") {
@@ -2723,7 +2708,7 @@
         const displayList = isHomePreview ? filtered.slice(0, 60) : filtered;
         groupsHtml = renderCountryGroupedLeagues(displayList, state.matchFilter === "FT") + (isHomePreview ? `
           <div class="p-3 text-center border-t">
-            <a href="/upcoming" data-route="/upcoming" class="analyze-inline-btn">View All ${filtered.length} Upcoming Fixtures &rarr;</a>
+            <a href="/today" data-route="/today" class="analyze-inline-btn">View All ${filtered.length} Today's Games &rarr;</a>
           </div>
         ` : "");
       }
@@ -2785,8 +2770,8 @@
 
     const seeAllLink = isLiveSection
       ? ""
-      : `<a class="see-all" href="/upcoming" data-route="/upcoming">
-          Full Upcoming Schedule
+      : `<a class="see-all" href="/today" data-route="/today">
+          View All Today's Games
           <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
         </a>`;
 
@@ -2959,7 +2944,6 @@
           <a class="btn-full" href="/sure-odds" data-route="/sure-odds">Open Sure Odds Analyzer</a>
           <a class="btn-outline" href="/dropping-odds" data-route="/dropping-odds">📉 Dropping Odds Scanner</a>
           <a class="btn-outline" href="/ppg" data-route="/ppg">📊 PPG Intelligence &amp; Table</a>
-          <a class="btn-outline" href="/strong-teams" data-route="/strong-teams">🦁 Strong Teams Today</a>
           <a class="btn-outline" href="/worst-teams" data-route="/worst-teams">⚠️ Worst Teams Today</a>
           <a class="btn-outline" href="/odds-mismatch" data-route="/odds-mismatch">Bookmaker Odds Mismatch</a>
           <a class="btn-outline" href="/search" data-route="/search">Browse all ${LEAGUES.length} leagues</a>
@@ -8171,7 +8155,7 @@
   window.__setTipsSubView = (v) => { state.tipsSubView = v; renderMainContent(); };
   window.__setHistorySubView = (v) => { state.historySubView = v; renderMainContent(); };
 
-  if (r === "/" || r === "" || r === "/ou-props" || r === "/stat-props" || r === "/worst-teams" || r === "/worst-teams-today" || r === "/goals" || r === "/shots" || r === "/throwins" || r === "/tips" || r === "/best-tips" || r === "/safe-tips" || r === "/opta-intel" || r === "/opta" || r === "/footymetrics" || r === "/history" || r === "/results" || r === "/tip-history" || r.startsWith("/archives")) {
+  if (r === "/" || r === "" || r === "/upcoming" || r === "/upcoming-games" || r === "/strong-teams" || r === "/strong-teams-today" || r === "/power-picks" || r === "/community" || r === "/ou-props" || r === "/stat-props" || r === "/worst-teams" || r === "/worst-teams-today" || r === "/goals" || r === "/shots" || r === "/throwins" || r === "/tips" || r === "/best-tips" || r === "/safe-tips" || r === "/opta-intel" || r === "/opta" || r === "/footymetrics" || r === "/history" || r === "/results" || r === "/tip-history" || r.startsWith("/archives")) {
         main.innerHTML = renderHomeView();
       } else if (r === "/handicap" || r === "/handicap-tips" || r === "/value-bets") {
         main.innerHTML = renderHandicapValueBetsView();
@@ -8184,12 +8168,8 @@
         main.innerHTML = renderPpgIntelligenceView();
       } else if (r === "/run-in" || r === "/runin" || r === "/run-in-analysis") {
         main.innerHTML = renderRunInAnalysisView();
-      } else if (r === "/upcoming" || r === "/upcoming-games") {
-        main.innerHTML = renderUpcomingGamesView();
       } else if (r === "/live" || r === "/matches") {
         main.innerHTML = renderMatchesView();
-      } else if (r === "/strong-teams" || r === "/strong-teams-today" || r === "/power-picks" || r === "/community") {
-        main.innerHTML = renderStrongTeamsView();
       } else if (r === "/odds-mismatch") {
         main.innerHTML = renderOddsMismatchView();
       } else if (r === "/winning-league") {

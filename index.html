@@ -28,7 +28,6 @@
           <nav class="topbar-nav" aria-label="Main" id="topbarNav">
             <a href="/" data-route="/" aria-current="page">Home</a>
             <a href="/today" data-route="/today" class="nav-today">📅 Today</a>
-            <a href="/upcoming-games" data-route="/upcoming-games" class="nav-upcoming">⏳ Upcoming Games</a>
             <a href="/winning-league" data-route="/winning-league" class="nav-winning-league">🏆 Winning League</a>
             <a href="/live" data-route="/live" class="nav-live">🔴 Live</a>
             <a href="/handicap" data-route="/handicap" class="nav-handicap">
@@ -38,7 +37,6 @@
             <a href="/dropping-odds" data-route="/dropping-odds">Drops</a>
             <a href="/ppg" data-route="/ppg">PPG</a>
             <a href="/run-in" data-route="/run-in" class="nav-run-in">📈 Run-In</a>
-            <a href="/strong-teams" data-route="/strong-teams">Strong</a>
             <a href="/odds-mismatch" data-route="/odds-mismatch" class="nav-odds-mismatch">
               <span class="mismatch-badge-icon" aria-hidden="true">⚖️</span>
               Mismatch
@@ -130,7 +128,6 @@
               <li><a href="/today" data-route="/today">📅 Today's Games (By League)</a></li>
               <li><a href="/matches" data-route="/matches" data-sport-filter="football">⚽ All Football Matches</a></li>
               <li><a href="/live" data-route="/live">🔴 Live Football In-Play</a></li>
-              <li><a href="/upcoming" data-route="/upcoming">📅 Upcoming Football Fixtures</a></li>
             </ul>
           </div>
 
@@ -141,7 +138,6 @@
               <li><a href="/run-in" data-route="/run-in">📈 Run-In Analysis (PLD vs REM)</a></li>
               <li><a href="/ppg" data-route="/ppg">📊 PPG Schedule Difficulty (Gain/Drop)</a></li>
               <li><a href="/dropping-odds" data-route="/dropping-odds">📉 Dropping Odds Scanner</a></li>
-              <li><a href="/strong-teams" data-route="/strong-teams">🦁 Strongest Teams Today</a></li>
               <li><a href="/worst-teams" data-route="/worst-teams">⚠️ Vulnerable Teams Today</a></li>
             </ul>
           </div>
@@ -179,12 +175,6 @@
           </span>
           <span class="tabbar-label">Today</span>
         </a>
-        <a class="tabbar-item" href="/upcoming-games" data-route="/upcoming-games">
-          <span class="tabbar-icon">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg>
-          </span>
-          <span class="tabbar-label">Upcoming</span>
-        </a>
         <a class="tabbar-item" href="/handicap" data-route="/handicap">
           <span class="tabbar-icon">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18M3 12h18M6 8l6-5 6 5M6 16l6 5 6-5"/></svg>
@@ -215,12 +205,6 @@
           </span>
           <span class="tabbar-label">Run-In</span>
         </a>
-        <a class="tabbar-item" href="/strong-teams" data-route="/strong-teams">
-          <span class="tabbar-icon">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l2.9 6.2L22 9.2l-5 4.9 1.2 6.9L12 17.8 5.8 21l1.2-6.9-5-4.9 7.1-1z"/></svg>
-          </span>
-          <span class="tabbar-label">Strong</span>
-        </a>
         <a class="tabbar-item" href="/worst-teams" data-route="/worst-teams">
           <span class="tabbar-icon">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0zM12 9v4M12 17h.01"/></svg>
@@ -247,7 +231,7 @@
 
   <script src="/data/leagues.js?v=speed47"></script>
   <script src="/data/footballData.js?v=speed47"></script>
-  <script src="/data/realtimeService.js?v=speed74"></script>
-  <script src="/app.js?v=speed74"></script>
+  <script src="/data/realtimeService.js?v=speed75"></script>
+  <script src="/app.js?v=speed75"></script>
 </body>
 </html>

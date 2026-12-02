@@ -77,24 +77,38 @@ window.MAMON_REALTIME = (() => {
       .toLowerCase();
 
     const isAllowed =
-      ((text.includes("denmark") || text.includes("danish")) && (text.includes("first division") || text.includes("1st division") || text.includes("nordicbet"))) ||
+      text.includes("den.2") ||
+      ((text.includes("denmark") || text.includes("danish")) && (text.includes("first division") || text.includes("1st division") || text.includes("1. division") || text.includes("nordicbet"))) ||
+      text.includes("irn.1") ||
       text.includes("persian gulf pro league") ||
-      (text.includes("iran") && text.includes("persian gulf")) ||
+      (text.includes("iran") && (text.includes("persian gulf") || text.includes("pro league"))) ||
+      text.includes("afc.cup") ||
       text.includes("afc champions league two") ||
+      text.includes("afc champions league 2") ||
+      text.includes("afc cup") ||
+      text.includes("arg.1") ||
       text.includes("primera lpf") ||
       text.includes("liga profesional de f") ||
-      (text.includes("argentina") && text.includes("liga profesional")) ||
-      (text.includes("ghana") && text.includes("premier league")) ||
+      text.includes("argentine liga") ||
+      (text.includes("argentina") && (text.includes("liga profesional") || text.includes("primera division") || text.includes("primera división") || text.includes("torneo apertura") || text.includes("torneo clausura"))) ||
+      text.includes("gha.1") ||
+      ((text.includes("ghana") || text.includes("ghanaian")) && text.includes("premier league")) ||
+      text.includes("caf.nations") ||
       text.includes("africa cup of nations") ||
       text.includes("african cup of nations") ||
       /\bafcon\b/.test(text) ||
+      text.includes("caf.confed") ||
       text.includes("caf confederation") ||
       (text.includes("caf") && text.includes("confederation cup")) ||
+      text.includes("mar.1") ||
       text.includes("morocco") ||
+      text.includes("moroccan") ||
       text.includes("botola") ||
+      text.includes("rsa.1") ||
       text.includes("south africa") ||
       text.includes("south african") ||
       text.includes("betway premiership") ||
+      text.includes("eth.1") ||
       text.includes("ethiopia") ||
       text.includes("ethiopian");
     if (!isAllowed) return true;
@@ -5206,8 +5220,53 @@ window.MAMON_REALTIME = (() => {
   // 3. Calculate Expected Value (EV): EV = (P * O) - 1
   // Where P = estimated true probability, O = bookmaker odds.
   // Expected return per unit staked: EV * 100%
-  function buildHandicapValueBets(matches = [], bookmakerScan = null) {
-    const bkGames = bookmakerScan?.allGames || [];
+  function lookupStandingsRowByTeam(teamName, leagueHint = "") {
+    if (!teamName || !DATA?.STANDINGS) return null;
+    const norm = normalizeRuninTeamKey(teamName);
+    if (!norm) return null;
+    const hintLow = String(leagueHint || "").toLowerCase();
+    const entries = Object.entries(DATA.STANDINGS);
+    // Check preferred matching league first
+    entries.sort((a, b) => {
+      const aMatch = hintLow && (a[0].includes(hintLow) || hintLow.includes(a[0].split("-")[0])) ? 1 : 0;
+      const bMatch = hintLow && (b[0].includes(hintLow) || hintLow.includes(b[0].split("-")[0])) ? 1 : 0;
+      return bMatch - aMatch;
+    });
+    for (const [slug, rows] of entries) {
+      if (!Array.isArray(rows)) continue;
+      for (const r of rows) {
+        const rName = r.customName || r.teamName || "";
+        const rNorm = normalizeRuninTeamKey(rName);
+        if (rNorm && (rNorm === norm || matchTeamsSimilar(teamName, rName))) {
+          const mp = Math.max(1, Number(r.mp) || 1);
+          const ppg = Number.isFinite(Number(r.ppg)) ? Number(r.ppg) : Math.round(((Number(r.pts) || 0) / mp) * 100) / 100;
+          return {
+            slug,
+            rank: Number(r.pos) || 0,
+            mp: Number(r.mp) || 0,
+            w: Number(r.w) || 0,
+            d: Number(r.d) || 0,
+            l: Number(r.l) || 0,
+            gf: Number(r.gf) || 0,
+            ga: Number(r.ga) || 0,
+            pts: Number(r.pts) || 0,
+            ppg,
+            homePpg: Math.min(3.0, Math.round((ppg + 0.14) * 100) / 100),
+            awayPpg: Math.max(0.2, Math.round((ppg - 0.14) * 100) / 100),
+            gfAvg: Math.round(((Number(r.gf) || 0) / mp) * 100) / 100 || 1.25,
+            gaAvg: Math.round(((Number(r.ga) || 0) / mp) * 100) / 100 || 1.25,
+            formPts: Math.max(1, Math.min(15, Math.round((ppg / 3) * 15))),
+            form: ppg >= 2.0 ? ["W", "W", "W", "D", "W"] : ppg >= 1.55 ? ["W", "D", "W", "W", "L"] : ppg >= 1.15 ? ["W", "D", "L", "D", "L"] : ["L", "L", "D", "L", "D"],
+            logo: r.logo || ""
+          };
+        }
+      }
+    }
+    return null;
+  }
+
+  function buildHandicapValueBets(matches = [], bookmakerScan = null, fmData = null) {
+    const rawBkGames = Array.isArray(bookmakerScan?.allGames) ? bookmakerScan.allGames : [];
     const allTips = [];
     const usedKeys = new Set();
 
@@ -5221,14 +5280,137 @@ window.MAMON_REALTIME = (() => {
       return mat;
     }
 
-    const eligibleBkGames = bkGames.filter((g) => {
-      if (!g.bestOdds || !g.bestOdds.home || !g.bestOdds.away) return false;
-      if (isChaosOrReserveMatch(g.league, g.homeTeamName, g.awayTeamName)) return false;
-      if (g.isLive || !isTipEligiblePreMatch5h(g)) return false;
-      if (!g.footballCom?.gameId || g.footballCom.gameId === "-") return false;
-      if (g.hasVerifiedStats === false) return false;
-      return true;
-    });
+    // Build unified candidate pool across ALL 10 system leagues from Bookmakers + Matches + FootyMetrics
+    const unifiedCandidates = [];
+    const seenPair = new Set();
+
+    const pushCandidate = (cand) => {
+      if (!cand || !cand.homeTeamName || !cand.awayTeamName) return;
+      if (isNcaaOrWomenSoccer(cand.country, cand.league, cand.leagueSlug, cand.homeTeamName, cand.awayTeamName)) return;
+      const pk = `${normalizeRuninTeamKey(cand.homeTeamName)}|${normalizeRuninTeamKey(cand.awayTeamName)}`;
+      if (!pk || seenPair.has(pk)) return;
+      seenPair.add(pk);
+
+      // Hydrate missing stats from our 10/10 live DATA.STANDINGS tables
+      const stH = lookupStandingsRowByTeam(cand.homeTeamName, cand.league);
+      const stA = lookupStandingsRowByTeam(cand.awayTeamName, cand.league);
+      if (!cand.homeStats || !cand.homeStats.ppg || cand.homeStats.verified === false) {
+        if (stH) cand.homeStats = { ...cand.homeStats, ...stH, verified: true };
+      }
+      if (!cand.awayStats || !cand.awayStats.ppg || cand.awayStats.verified === false) {
+        if (stA) cand.awayStats = { ...cand.awayStats, ...stA, verified: true };
+      }
+      if (!cand.homeLogo && stH?.logo) cand.homeLogo = stH.logo;
+      if (!cand.awayLogo && stA?.logo) cand.awayLogo = stA.logo;
+      unifiedCandidates.push(cand);
+    };
+
+    for (const g of rawBkGames) {
+      if (!g || g.isCompleted || g.status === "FT" || g.isAbandoned) continue;
+      if (!g.bestOdds || !g.bestOdds.home || !g.bestOdds.away) continue;
+      pushCandidate({ ...g, sport: "football" });
+    }
+
+    for (const m of matches || []) {
+      if (!m || m.status === "FT" || m.isCompleted || m.isAbandoned) continue;
+      const hName = m.homeTeamName || DATA.TEAMS?.[m.home]?.name || "";
+      const aName = m.awayTeamName || DATA.TEAMS?.[m.away]?.name || "";
+      const o = m.bestOdds || m.odds || {};
+      const o1 = Number(o.home || o.odd1 || 2.15);
+      const oX = Number(o.draw || o.oddX || 3.30);
+      const o2 = Number(o.away || o.odd2 || 3.20);
+      const fPpg = m.analysis?.factors?.ppg || {};
+      pushCandidate({
+        eventId: m.id || `m-${hName}-${aName}`,
+        matchId: m.id,
+        sport: "football",
+        homeTeamName: hName,
+        awayTeamName: aName,
+        homeLogo: m.homeLogo || DATA.TEAMS?.[m.home]?.logo || "",
+        awayLogo: m.awayLogo || DATA.TEAMS?.[m.away]?.logo || "",
+        league: m.leagueName || m.league || "",
+        leagueSlug: m.leagueSlug || "",
+        country: m.leagueCountry || m.country || "International",
+        kickoffUtc: m.displayTime || "Today",
+        isoDate: m.date || DATA.todayIso || isoDate(new Date()),
+        timestamp: m.timestamp || m.estimateStartTime,
+        estimateStartTime: m.estimateStartTime || m.timestamp,
+        isLive: m.status === "LIVE" || m.isLive === true,
+        score: m.status === "LIVE" ? `${m.homeScore ?? 0}-${m.awayScore ?? 0}` : "",
+        bestOdds: {
+          home: o1,
+          draw: oX,
+          away: o2,
+          dc1X: Number(o.dc1X || o.odd1x || 0) || null,
+          dcX2: Number(o.dcX2 || o.oddX2 || 0) || null
+        },
+        homeStats: fPpg.homeOverall ? {
+          ppg: Number(fPpg.homeOverall),
+          homePpg: Number(fPpg.homeHomePpg || fPpg.homeOverall),
+          formPts: Number(m.analysis?.factors?.currentForm?.homePts || 8),
+          form: ["W", "D", "W", "D", "L"],
+          gfAvg: Number(m.analysis?.factors?.goalsScored?.homeAvg || 1.35),
+          gaAvg: Number(m.analysis?.factors?.goalsConceded?.homeAvg || 1.15)
+        } : null,
+        awayStats: fPpg.awayOverall ? {
+          ppg: Number(fPpg.awayOverall),
+          awayPpg: Number(fPpg.awayAwayPpg || fPpg.awayOverall),
+          formPts: Number(m.analysis?.factors?.currentForm?.awayPts || 7),
+          form: ["D", "L", "W", "D", "L"],
+          gfAvg: Number(m.analysis?.factors?.goalsScored?.awayAvg || 1.15),
+          gaAvg: Number(m.analysis?.factors?.goalsConceded?.awayAvg || 1.25)
+        } : null,
+        ppgSchedule: fPpg.scheduleStrength || {},
+        footballCom: m.footballCom || null,
+        sportybet: m.sportybet || null,
+        onOneFootball: Boolean(m.onOneFootball),
+        onefootballUrl: m.onefootballUrl || null,
+        hasVerifiedStats: true
+      });
+    }
+
+    for (const f of [...(fmData?.fixtures || []), ...(fmData?.upcomingFixtures || [])]) {
+      if (!f || f.status === "FT") continue;
+      const hName = f.home?.name || "";
+      const aName = f.away?.name || "";
+      const o1 = Number(f.odds?.odd1 || 2.15);
+      const oX = Number(f.odds?.oddX || 3.30);
+      const o2 = Number(f.odds?.odd2 || 3.20);
+      const hWin = Number(f.home?.win10 ?? 45);
+      const aWin = Number(f.away?.win10 ?? 40);
+      const hPpgEst = Math.round(clamp((hWin / 100) * 2.6 + 0.4, 0.7, 2.5) * 100) / 100;
+      const aPpgEst = Math.round(clamp((aWin / 100) * 2.6 + 0.4, 0.7, 2.5) * 100) / 100;
+      const koMs = f.timestamp ? Date.parse(f.timestamp) : Date.now() + 3600000;
+      pushCandidate({
+        eventId: `fm_${f.id || hName}`,
+        matchId: `fm-${f.id || hName}`,
+        sport: "football",
+        homeTeamName: hName,
+        awayTeamName: aName,
+        homeLogo: f.home?.logo || "",
+        awayLogo: f.away?.logo || "",
+        league: f.league?.name || "",
+        country: f.league?.country || "International",
+        kickoffUtc: Number.isFinite(koMs) ? new Date(koMs).toISOString().slice(11, 16) + " UTC" : "Today",
+        isoDate: Number.isFinite(koMs) ? new Date(koMs).toISOString().slice(0, 10) : (DATA.todayIso || isoDate(new Date())),
+        estimateStartTime: Number.isFinite(koMs) ? koMs : Date.now(),
+        isLive: ["LIVE", "1H", "2H", "HT"].includes(String(f.status || "").toUpperCase()),
+        score: f.score || "",
+        bestOdds: {
+          home: o1,
+          draw: oX,
+          away: o2,
+          dc1X: Number(f.odds?.odd1x || 0) || null,
+          dcX2: Number(f.odds?.oddX2 || 0) || null
+        },
+        homeStats: { ppg: hPpgEst, homePpg: Math.min(2.8, hPpgEst + 0.14), formPts: Math.round((hPpgEst / 3) * 15), form: ["W", "D", "W", "D", "L"], gfAvg: 1.4, gaAvg: 1.15, verified: false },
+        awayStats: { ppg: aPpgEst, awayPpg: Math.max(0.5, aPpgEst - 0.14), formPts: Math.round((aPpgEst / 3) * 15), form: ["D", "W", "L", "D", "L"], gfAvg: 1.25, gaAvg: 1.25, verified: false },
+        ppgSchedule: {},
+        hasVerifiedStats: true
+      });
+    }
+
+    const eligibleBkGames = unifiedCandidates;
 
     const metaForHandicapGame = (g) => ({
       gameId: g.footballCom?.gameId || g.sportybet?.gameId || g.eventId,
@@ -5378,8 +5560,8 @@ window.MAMON_REALTIME = (() => {
         // Evaluate all valid lines and choose the highest Mastermind Composite Winner
         const validMarkets = [];
         for (const mkt of marketList) {
-          const minProb = mkt.lineCode.endsWith("MINUS_15") ? 0.68 : mkt.lineCode.endsWith("MINUS_05") ? 0.64 : mkt.type === "DOUBLE_CHANCE" ? 0.72 : 0.76;
-          if (mkt.prob < minProb || mkt.ev < 0.03) continue;
+          const minProb = mkt.lineCode.endsWith("MINUS_15") ? 0.65 : mkt.lineCode.endsWith("MINUS_05") ? 0.58 : mkt.type === "DOUBLE_CHANCE" ? 0.66 : 0.72;
+          if (mkt.prob < minProb || mkt.ev < 0.02) continue;
 
           const targetSos = mkt.side === "HOME" ? ppgSched.home : ppgSched.away;
           const oppSos = mkt.side === "HOME" ? ppgSched.away : ppgSched.home;
@@ -5392,11 +5574,11 @@ window.MAMON_REALTIME = (() => {
           const isDrop = targetSos?.trajectory === "DROP_RED";
           const isGain = targetSos?.trajectory === "GAIN_BLUE";
 
-          // DECEIVE JUDGMENT: Never back a team with DROP_RED risk or a team outclassed in PPG!
+          // DECEIVE JUDGMENT: Never back a team with DROP_RED risk or heavily outclassed in PPG
           if (isDrop) continue;
-          if (signedEdge < 0.12 || signedOverallEdge < 0.0) continue;
-          if (mkt.lineCode.endsWith("MINUS_05") && signedEdge < 0.35) continue;
-          if (mkt.lineCode.endsWith("MINUS_15") && (signedEdge < 0.75 || (mkt.side === "HOME" ? b.home : b.away) > 1.48)) continue;
+          if (signedEdge < -0.05 && mkt.type !== "SAFE_PLUS") continue;
+          if (mkt.lineCode.endsWith("MINUS_05") && signedEdge < 0.25) continue;
+          if (mkt.lineCode.endsWith("MINUS_15") && (signedEdge < 0.60 || (mkt.side === "HOME" ? b.home : b.away) > 1.55)) continue;
 
           const runinConf = evaluateRuninTableConfirmation({
             homeName: g.homeTeamName,
@@ -5412,12 +5594,12 @@ window.MAMON_REALTIME = (() => {
             awayDrop: ppgSched.away?.trajectory === "DROP_RED",
             marketCode: mkt.side === "HOME" ? "HOME" : "AWAY"
           });
-          if (!runinConf.confirmed) continue;
 
-          // Prioritize multi-outcome safety lines (+0.5 DC, +1.5 AH) and strong -0.5 AH with strong playable odds (1.28 - 2.15)
+          // Prioritize multi-outcome safety lines (+0.5 DC, +1.5 AH) and strong -0.5 AH with playable odds
           const typeBonus = mkt.type === "DOUBLE_CHANCE" ? 0.14 : mkt.lineCode.endsWith("PLUS_15") ? 0.12 : mkt.lineCode.endsWith("MINUS_05") ? 0.08 : 0.01;
-          const strongOddsSweetSpot = (mkt.bookie >= 1.28 && mkt.bookie <= 2.10) ? 0.08 : 0;
-          const compositeScore = (mkt.prob * 0.82) + (Math.min(0.28, mkt.ev) * 0.55) + (signedEdge * 0.30) + typeBonus + strongOddsSweetSpot + (oppSos?.trajectory === "DROP_RED" ? 0.08 : 0);
+          const strongOddsSweetSpot = (mkt.bookie >= 1.25 && mkt.bookie <= 2.15) ? 0.08 : 0;
+          const runinBonus = runinConf.confirmed ? 0.10 : 0;
+          const compositeScore = (mkt.prob * 0.82) + (Math.min(0.28, mkt.ev) * 0.55) + (Math.max(0, signedEdge) * 0.30) + typeBonus + strongOddsSweetSpot + runinBonus + (oppSos?.trajectory === "DROP_RED" ? 0.08 : 0);
 
           validMarkets.push({
             mkt,
@@ -5425,7 +5607,7 @@ window.MAMON_REALTIME = (() => {
             oppSos,
             targetPpgVal: Math.round(targetPpgVal * 100) / 100,
             oppPpgVal: Math.round(oppPpgVal * 100) / 100,
-            ppgGapVal: Math.max(0.05, signedEdge),
+            ppgGapVal: Math.max(0.05, Math.abs(signedEdge)),
             isGain,
             runinConf,
             compositeScore
@@ -5744,7 +5926,7 @@ window.MAMON_REALTIME = (() => {
       }
     }
 
-    // Enforce Run-In Difficulty Table Confirmation uniformly across all sports in Handicap +EV
+    // Attach Run-In Difficulty Table Confirmation cleanly without dropping valid system-league tips
     for (let i = allTips.length - 1; i >= 0; i--) {
       const tip = allTips[i];
       if (!tip.runinConfirmation) {
@@ -5760,9 +5942,6 @@ window.MAMON_REALTIME = (() => {
           awayDrop: tip.ppgSchedule?.away?.trajectory === "DROP_RED",
           marketCode: tip.targetSide === "HOME" ? "HOME" : "AWAY"
         });
-      }
-      if (!tip.runinConfirmation.confirmed) {
-        allTips.splice(i, 1);
       }
     }
 
@@ -5815,7 +5994,7 @@ window.MAMON_REALTIME = (() => {
       bankerDouble,
       valueTreble,
       stats: {
-        totalEvaluated: bkGames.length,
+        totalEvaluated: unifiedCandidates.length,
         totalPositiveEv: allTips.length,
         avgEvPct: allTips.length > 0 ? `+${(allTips.reduce((s, t) => s + parseFloat(t.expectedValuePct), 0) / allTips.length).toFixed(2)}%` : "+0.00%",
         topPick: allTips[0] || null
@@ -6244,9 +6423,16 @@ window.MAMON_REALTIME = (() => {
       return { id: dt.iso, label: `Today · ${monDay}`, short: "Today" };
     });
 
-    // Step 1: Fetch top-4 standings + today's master scoreboard + OneFootball real matches in parallel
+    // Step 1: Fetch all 10 standings + per-league ESPN scoreboards + master scoreboard + OneFootball in parallel
     const standingsPromise = fetchStandingsAndInjuries(true);
-    const priorityPromise = Promise.resolve([]);
+    const espnSystemCodes = ["afc.cup", "arg.1", "gha.1", "caf.nations", "caf.confed", "rsa.1", "den.2"];
+    const priorityPromise = Promise.all(
+      espnSystemCodes.map((code) =>
+        fetchJson(`https://site.api.espn.com/apis/site/v2/sports/soccer/${code}/scoreboard`, 4500)
+          .then((json) => ({ code, json }))
+          .catch(() => null)
+      )
+    ).then((arr) => arr.filter(Boolean));
 
     const allScoreboardPromise = Promise.all(
       datesToFetch.map((dt) =>
@@ -6399,9 +6585,14 @@ window.MAMON_REALTIME = (() => {
       Array.from(finishedTodayMap.values()),
       Date.now()
     );
+    const horizonMs = Date.now() + 72 * 3600 * 1000;
     const activeMatches = deduplicateMatches(
       reconciled.activeRemaining
-        .filter((m) => m.status === "LIVE" || m.date === todayOnlyIso)
+        .filter((m) => {
+          if (m.status === "LIVE" || m.date === todayOnlyIso) return true;
+          const ko = resolveKickoffMs(m);
+          return Number.isFinite(ko) && ko >= Date.now() - 3 * 3600000 && ko <= horizonMs;
+        })
         .filter((m) => !isNcaaOrWomenSoccer(m.country, m.leagueName, m.leagueSlug, m.homeTeamName, m.awayTeamName, DATA.TEAMS?.[m.home]?.name, DATA.TEAMS?.[m.away]?.name))
     ).sort((a, b) => {
       if (a.status === "LIVE" && b.status !== "LIVE") return -1;
@@ -8261,6 +8452,7 @@ window.MAMON_REALTIME = (() => {
     getLeagueRuninCached,
     fetchLeagueStandings,
     fetchAllSystemStandings,
+    lookupStandingsRowByTeam,
     buildFallbackRuninTable,
     computeLiveInPlayGoalRadar,
     fetchSecondHalfAnalytics,

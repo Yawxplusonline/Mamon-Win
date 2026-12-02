@@ -116,25 +116,44 @@ function matchWinningLeague(leagueName = "", countryName = "") {
   const full = `${countryName} ${leagueName}`.toLowerCase();
   for (const lg of WINNING_LEAGUES) {
     if (lg.key === "denmark_first_division") {
-      if ((full.includes("denmark") || full.includes("danish")) && (full.includes("first division") || full.includes("1st division") || full.includes("nordicbet"))) return lg;
+      if (
+        full.includes("den.2") ||
+        ((full.includes("denmark") || full.includes("danish")) &&
+          (full.includes("first division") || full.includes("1st division") || full.includes("1. division") || full.includes("nordicbet")))
+      ) return lg;
     } else if (lg.key === "iran_persian_gulf") {
-      if (full.includes("persian gulf pro league") || (full.includes("iran") && full.includes("persian gulf"))) return lg;
+      if (
+        full.includes("irn.1") ||
+        full.includes("persian gulf pro league") ||
+        (full.includes("iran") && (full.includes("persian gulf") || full.includes("pro league")))
+      ) return lg;
     } else if (lg.key === "afc_champions_league_two") {
-      if (full.includes("afc champions league two")) return lg;
+      if (
+        full.includes("afc.cup") ||
+        full.includes("afc champions league two") ||
+        full.includes("afc champions league 2") ||
+        full.includes("afc cup")
+      ) return lg;
     } else if (lg.key === "argentina_primera_lpf") {
-      if (full.includes("primera lpf") || full.includes("liga profesional de f") || (full.includes("argentina") && full.includes("liga profesional"))) return lg;
+      if (
+        full.includes("arg.1") ||
+        full.includes("primera lpf") ||
+        full.includes("liga profesional de f") ||
+        full.includes("argentine liga") ||
+        (full.includes("argentina") && (full.includes("liga profesional") || full.includes("primera division") || full.includes("primera división") || full.includes("torneo apertura") || full.includes("torneo clausura")))
+      ) return lg;
     } else if (lg.key === "ghana_premier_league") {
-      if (full.includes("ghana") && full.includes("premier league")) return lg;
+      if (full.includes("gha.1") || ((full.includes("ghana") || full.includes("ghanaian")) && full.includes("premier league"))) return lg;
     } else if (lg.key === "africa_cup_of_nations") {
-      if (full.includes("africa cup of nations") || full.includes("african cup of nations") || /\bafcon\b/.test(full)) return lg;
+      if (full.includes("caf.nations") || full.includes("africa cup of nations") || full.includes("african cup of nations") || /\bafcon\b/.test(full)) return lg;
     } else if (lg.key === "caf_confederation_cup") {
-      if (full.includes("caf confederation") || (full.includes("caf") && full.includes("confederation cup"))) return lg;
+      if (full.includes("caf.confed") || full.includes("caf confederation") || (full.includes("caf") && full.includes("confederation cup"))) return lg;
     } else if (lg.key === "morocco_league") {
-      if (full.includes("morocco") || full.includes("botola")) return lg;
+      if (full.includes("mar.1") || full.includes("morocco") || full.includes("moroccan") || full.includes("botola")) return lg;
     } else if (lg.key === "south_africa_league") {
-      if (full.includes("south africa") || full.includes("south african") || full.includes("betway premiership")) return lg;
+      if (full.includes("rsa.1") || full.includes("south africa") || full.includes("south african") || full.includes("betway premiership")) return lg;
     } else if (lg.key === "ethiopia_league") {
-      if (full.includes("ethiopia") || full.includes("ethiopian")) return lg;
+      if (full.includes("eth.1") || full.includes("ethiopia") || full.includes("ethiopian")) return lg;
     }
   }
   return null;

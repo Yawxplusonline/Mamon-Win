@@ -3,7 +3,7 @@
 // Strict NO-GUESSING gate: requires verified team telemetry on BOTH teams before publishing stat-prop tips.
 
 const bookmakersApi = require("./bookmakers");
-const { canonicalizeLeagueAndCountry } = require("./leagueCatalog");
+const { canonicalizeLeagueAndCountry } = require("./_leagueCatalog");
 
 const ESPN_UA = "MAMON-WIN/2.0";
 const FB_UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36";

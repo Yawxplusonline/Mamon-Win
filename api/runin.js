@@ -2,7 +2,7 @@
 // Uses Run-In Analysis tables (no logins/memberships):
 // Opponents Played (PLD PPG), Immediate 5 & Remaining Opponents (REM PPG), Played vs Remaining (% diff)
 
-const { canonicalizeLeagueAndCountry } = require("./leagueCatalog");
+const { canonicalizeLeagueAndCountry } = require("./_leagueCatalog");
 let onefootballApi = null;
 try {
   onefootballApi = require("./onefootball");

@@ -1,5 +1,5 @@
 // Real-Time OneFootball (https://onefootball.com/en/matches) Schedule & Match Proxy for MAMON WIN
-const { isGenericStageName, canonicalizeLeagueAndCountry } = require("./leagueCatalog");
+const { isGenericStageName, canonicalizeLeagueAndCountry } = require("./_leagueCatalog");
 const UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
 
 const CACHE_TTL_MS = 90 * 1000;

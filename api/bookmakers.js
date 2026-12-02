@@ -1,6 +1,6 @@
 // Real-Time Bookmaker Scraper & Odds Mismatch Engine for SportyBet (sportybet.com) & Football.com (football.com)
 const onefootballApi = require("./onefootball");
-const { canonicalizeLeagueAndCountry, isGenericStageName, cleanTeamDisplayName } = require("./leagueCatalog");
+const { canonicalizeLeagueAndCountry, isGenericStageName, cleanTeamDisplayName } = require("./_leagueCatalog");
 const UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36";
 
 const teamStatsCache = new Map(); // uid -> { data, expiresAt }

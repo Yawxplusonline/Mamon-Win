@@ -47,6 +47,15 @@ function formatHistoryDayLabel(iso, todayIso) {
   return `${weekday}, ${shortMonthDay}`;
 }
 
+function isDenmarkFirstDivLeague(leagueName = "", countryName = "") {
+  const full = `${countryName} ${leagueName}`.toLowerCase();
+  return (
+    full.includes("den.2") ||
+    ((full.includes("denmark") || full.includes("danish")) &&
+      (full.includes("first division") || full.includes("1st division") || full.includes("1. division") || full.includes("nordicbet")))
+  );
+}
+
 function isCoreFocusMarket(market = "") {
   const m = String(market || "").toLowerCase();
   return /\b1x\b|\bx2\b|home or draw|away or draw|\+0\.5|over 1\.5|o1\.5/.test(m);
@@ -502,9 +511,10 @@ function collectPendingTipsFromActiveFeeds(bmData, fmData, statPropsData) {
     let pickLabel = hWin10 >= aWin10 ? "1X Double Chance (Home or Draw)" : "X2 Double Chance (Away or Draw)";
     let odd = Number(hWin10 >= aWin10 ? (f.odds?.odd1x || f.odds?.odd1 || 1.32) : (f.odds?.oddX2 || f.odds?.odd2 || 1.32));
     let pickSide = hWin10 >= aWin10 ? "HOME" : "AWAY";
-    // Longshot Trap Shield + Weak-Gap Switch
+    const isDen2 = isDenmarkFirstDivLeague(f.league?.name || "", f.league?.country || "");
+    // Longshot Trap Shield + Weak-Gap Switch (Over 1.5 Goals strictly restricted to Denmark First Division)
     if (odd >= 1.75 || (winGap < 20 && avgO25 >= 58)) {
-      if (avgO25 >= 54) {
+      if (isDen2 && avgO25 >= 54) {
         pickLabel = "Over 1.5 Goals (5-Engine Safe Consensus)";
         odd = Number(f.odds?.oddOver15 || 1.26);
         pickSide = null;
@@ -616,7 +626,7 @@ function collectPendingTipsFromActiveFeeds(bmData, fmData, statPropsData) {
         reason: `Banker Home Win: ${hWin10}% 10g Win Rate vs Away ${aWin10}%`,
         recordedAt: nowIso
       });
-    } else if (f.odds?.oddOver15 >= 1.15 && f.odds?.oddOver15 <= 1.48 && avgO25 >= 55) {
+    } else if (isDenmarkFirstDivLeague(f.league?.name || "", f.league?.country || "") && f.odds?.oddOver15 >= 1.15 && f.odds?.oddOver15 <= 1.48 && avgO25 >= 55) {
       candidates.push({
         id: `opta-sure-o15::${makeMatchKey(h.name, a.name, isoDate)}`,
         category: "SURE_ODDS",
@@ -695,7 +705,7 @@ function collectPendingTipsFromActiveFeeds(bmData, fmData, statPropsData) {
         sbGameId: g.sportybet?.gameId || g.sportybetGameId || null,
         recordedAt: nowIso
       });
-    } else if (o15 >= 1.18 && o15 <= 1.55 && (Number(hs.gfAvg || 0) + Number(as.gfAvg || 0)) >= 2.8) {
+    } else if (isDenmarkFirstDivLeague(g.league || "", g.country || "") && o15 >= 1.18 && o15 <= 1.55 && (Number(hs.gfAvg || 0) + Number(as.gfAvg || 0)) >= 2.8) {
       candidates.push({
         id: `sure-o15::${makeMatchKey(g.homeTeamName, g.awayTeamName, g.isoDate)}`,
         category: "SURE_ODDS",

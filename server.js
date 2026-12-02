@@ -393,12 +393,18 @@ const server = http.createServer(async (req, res) => {
           const pModelO15 = Math.max(0.55, Math.min(0.92, 0.54 + (avgO25 / 100) * 0.42));
           const oO15 = Number(f.odds?.over15 || 1.28);
 
-          // Select best pick strictly among Home or Draw (1X), Away or Draw (X2), and Over 1.5 Goals (O1.5)
-          const candidates = [
+          // Select best pick strictly among 1X & X2 (Over 1.5 Goals ONLY allowed for Denmark First Division)
+          const lgFullLow = `${f.league?.country || ""} ${f.league?.name || ""}`.toLowerCase();
+          const isDenmarkFirstDiv = (lgFullLow.includes("denmark") || lgFullLow.includes("danish")) &&
+            (lgFullLow.includes("first division") || lgFullLow.includes("1st division") || lgFullLow.includes("1. division") || lgFullLow.includes("nordicbet"));
+          const rawCandidates = [
             { market: "1X", odd: Number(o1x.toFixed(2)), pModel: pModel1X, tipLabel: `1X Double Chance (${hName} or Draw)` },
-            { market: "X2", odd: Number(oX2.toFixed(2)), pModel: pModelX2, tipLabel: `X2 Double Chance (${aName} or Draw)` },
-            { market: "O1.5", odd: Number(oO15.toFixed(2)), pModel: pModelO15, tipLabel: "Over 1.5 Goals" }
-          ].map((c) => {
+            { market: "X2", odd: Number(oX2.toFixed(2)), pModel: pModelX2, tipLabel: `X2 Double Chance (${aName} or Draw)` }
+          ];
+          if (isDenmarkFirstDiv) {
+            rawCandidates.push({ market: "O1.5", odd: Number(oO15.toFixed(2)), pModel: pModelO15, tipLabel: "Over 1.5 Goals" });
+          }
+          const candidates = rawCandidates.map((c) => {
             const fairOdd = Number((1 / c.pModel).toFixed(2));
             const evPct = Number((((c.pModel * c.odd) - 1) * 100).toFixed(1));
             const confidencePct = Math.round(c.pModel * 100);

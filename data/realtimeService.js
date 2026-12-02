@@ -7949,7 +7949,22 @@ window.MAMON_REALTIME = (() => {
     let category = "FORM";
     let reason = "";
 
-    // Decision hierarchy prioritizing strongest Opta probability signal
+    const leagueContextText = [
+      match.leagueName,
+      match.league?.name,
+      match.leagueSlug,
+      match.leagueCode,
+      match.country,
+      match.leagueCountry,
+      oddsObj.leagueName
+    ].filter(Boolean).join(" ").toLowerCase();
+    const isDenmarkFirstDiv =
+      leagueContextText.includes("den.2") ||
+      leagueContextText.includes("denmark-first-division") ||
+      ((leagueContextText.includes("denmark") || leagueContextText.includes("danish")) &&
+        (leagueContextText.includes("first division") || leagueContextText.includes("1st division") || leagueContextText.includes("1. division") || leagueContextText.includes("nordicbet")));
+
+    // Decision hierarchy prioritizing strongest Opta probability signal (Over 1.5 Goals strictly restricted to Denmark First Division)
     if ((hWin10 >= 65 && aWin10 <= 35) && odd1 >= 1.22 && odd1 <= 2.35) {
       tipLabel = `${hName} Win (1)`;
       shortLabel = `1 @ ${odd1.toFixed(2)}`;
@@ -7972,13 +7987,13 @@ window.MAMON_REALTIME = (() => {
       confidencePct = Math.min(93, Math.round(70 + winGap * 0.35));
       category = "FORM";
       reason = `Opta 10g Form Edge: ${hName} ${hWin10}% vs ${aName} ${aWin10}%`;
-    } else if ((avgBtts >= 55 && avgBtts >= avgO25) || avgO25 >= 46) {
+    } else if (isDenmarkFirstDiv && ((avgBtts >= 55 && avgBtts >= avgO25) || avgO25 >= 46)) {
       tipLabel = "Over 1.5 Goals";
       odd = oddO15;
       shortLabel = `O1.5 @ ${odd.toFixed(2)}`;
       confidencePct = Math.min(91, Math.round(66 + Math.max(avgO25, avgBtts) * 0.28));
       category = "GOALS";
-      reason = `Opta High-Win Focus -> Over 1.5 Goals (O2.5 ${avgO25}% · BTTS ${avgBtts}%)`;
+      reason = `Denmark First Division Over 1.5 Focus (O2.5 ${avgO25}% · BTTS ${avgBtts}%)`;
     } else if (avgO25 <= 45) {
       // Focus on 1X (Home or Draw) unless Away is an overwhelming favorite
       const useAwayX2 = (aWin10 - hWin10 >= 22) && oddX2 <= 1.40;
@@ -8066,8 +8081,8 @@ window.MAMON_REALTIME = (() => {
     const runinFavorsHome = hRuninVerdict === "GAIN_BLUE" || aRuninVerdict === "DROP_RED";
 
     if (shortLabel.startsWith("1 @") && runinFavorsAway && !runinFavorsHome) {
-      // Conflict: Opta wants Home Win (1) but Run-In favors Away -> reconcile to safer 1X or Over 1.5
-      if (avgO25 >= 54) {
+      // Conflict: Opta wants Home Win (1) but Run-In favors Away -> reconcile to safer 1X (or Over 1.5 ONLY in Denmark First Division)
+      if (isDenmarkFirstDiv && avgO25 >= 54) {
         tipLabel = "Over 1.5 Goals (Opta + Run-In Consensus)";
         odd = oddO15;
         shortLabel = `O1.5 @ ${odd.toFixed(2)}`;
@@ -8081,8 +8096,8 @@ window.MAMON_REALTIME = (() => {
       consensusStatus = "RECONCILED (Opta + Run-In Consensus)";
       reason = `Reconciled Opta (${hName} ${hWin10}%) + Run-In (${aName} ${aRuninVerdict}) -> Safer ${shortLabel}`;
     } else if (shortLabel.startsWith("2 @") && runinFavorsHome && !runinFavorsAway) {
-      // Conflict: Opta wants Away Win (2) but Run-In favors Home -> reconcile to safer X2 or Over 1.5
-      if (avgO25 >= 54) {
+      // Conflict: Opta wants Away Win (2) but Run-In favors Home -> reconcile to safer X2 (or Over 1.5 ONLY in Denmark First Division)
+      if (isDenmarkFirstDiv && avgO25 >= 54) {
         tipLabel = "Over 1.5 Goals (Opta + Run-In Consensus)";
         odd = oddO15;
         shortLabel = `O1.5 @ ${odd.toFixed(2)}`;
@@ -8144,10 +8159,10 @@ window.MAMON_REALTIME = (() => {
       (bookieFavorsAway ? 1 : 0) +
       (droppingFavorsAway ? 1 : 0);
 
-    // 5-Engine Focus Rule: strictly Home or Draw (1X), Away or Draw (X2), or Over 1.5 Goals (O1.5)
+    // 5-Engine Focus Rule: strictly 1X or X2 across all leagues; Over 1.5 Goals (O1.5) ONLY allowed for Denmark First Division
     const maxSideVotes = Math.max(homeVotes, awayVotes);
     const homeEdgeStrong = homeVotes > awayVotes || (homeVotes === awayVotes && hAdjPct >= aAdjPct);
-    const goalSignalStrong = avgO25 >= 58 || (Math.abs(homeVotes - awayVotes) <= 1 && avgO25 >= 54);
+    const goalSignalStrong = isDenmarkFirstDiv && (avgO25 >= 58 || (Math.abs(homeVotes - awayVotes) <= 1 && avgO25 >= 54));
 
     if (goalSignalStrong && (maxSideVotes < 4 || (homeEdgeStrong ? odd1x : oddX2) >= 1.70)) {
       tipLabel = "Over 1.5 Goals (5-Engine Best Tip)";
@@ -8155,7 +8170,7 @@ window.MAMON_REALTIME = (() => {
       shortLabel = `O1.5 @ ${odd.toFixed(2)}`;
       category = "GOALS";
     } else if (homeEdgeStrong) {
-      if (odd1x >= 1.75 && avgO25 >= 52) {
+      if (isDenmarkFirstDiv && odd1x >= 1.75 && avgO25 >= 52) {
         tipLabel = "Over 1.5 Goals (5-Engine Best Tip)";
         odd = oddO15;
         shortLabel = `O1.5 @ ${odd.toFixed(2)}`;
@@ -8167,7 +8182,7 @@ window.MAMON_REALTIME = (() => {
         category = "DOUBLE_CHANCE";
       }
     } else {
-      if (oddX2 >= 1.75 && avgO25 >= 52) {
+      if (isDenmarkFirstDiv && oddX2 >= 1.75 && avgO25 >= 52) {
         tipLabel = "Over 1.5 Goals (5-Engine Best Tip)";
         odd = oddO15;
         shortLabel = `O1.5 @ ${odd.toFixed(2)}`;

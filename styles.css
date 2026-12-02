@@ -6729,3 +6729,77 @@ ul {
 }
 .sub-toggle button.active { background:#0b7a5a; color:#fff; border-color:#0b7a5a; }
 .section-head { font-weight:700; margin:6px 0; }
+
+/* Live Match & New Drop Notification System */
+.toast {
+  max-width: 380px;
+}
+.toast.toast-rich {
+  align-items: flex-start;
+  padding: 11px 14px;
+  border-left: 4px solid #10b981;
+  cursor: pointer;
+}
+.toast.toast-rich[data-notif-type="goal"] { border-left-color: #ef4444; border-color: rgba(239, 68, 68, 0.55); }
+.toast.toast-rich[data-notif-type="live"] { border-left-color: #f97316; border-color: rgba(249, 115, 22, 0.55); }
+.toast.toast-rich[data-notif-type="odds_update"] { border-left-color: #3b82f6; border-color: rgba(59, 130, 246, 0.55); }
+.toast.toast-rich[data-notif-type="settled"] { border-left-color: #f59e0b; border-color: rgba(245, 158, 11, 0.55); }
+
+.notif-bell-btn {
+  position: relative;
+}
+.notif-badge {
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: #ef4444;
+  color: #fff;
+  font-size: 10px;
+  font-weight: 800;
+  font-family: var(--font-mono);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 0 0 2px var(--surface);
+  animation: notifPulse 2s infinite;
+}
+@keyframes notifPulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.1); }
+}
+.notif-panel {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  width: min(380px, calc(100vw - 24px));
+  max-height: 76vh;
+  overflow-y: auto;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: 0 18px 42px rgba(0, 0, 0, 0.28);
+  z-index: 120;
+  padding: 12px;
+}
+.notif-item {
+  padding: 9px 10px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+  border-left: 3px solid #10b981;
+  background: var(--ground);
+  margin-bottom: 7px;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+.notif-item:hover {
+  background: rgba(16, 185, 129, 0.08);
+}
+.notif-item[data-type="goal"] { border-left-color: #ef4444; }
+.notif-item[data-type="live"] { border-left-color: #f97316; }
+.notif-item[data-type="odds_update"] { border-left-color: #3b82f6; }
+.notif-item[data-type="settled"] { border-left-color: #f59e0b; }
+.notif-item[data-type="system"] { border-left-color: #64748b; }

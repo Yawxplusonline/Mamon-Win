@@ -549,6 +549,7 @@
       const res = await resp.json();
       if (res && res.ok) {
         tipHistoryData = res;
+        detectAndNotifyHistorySettlements();
       }
       return tipHistoryData;
     } catch {
@@ -579,6 +580,7 @@
             RT.enrichMatchWithFootyMetrics(m, footyMetricsData);
           }
         }
+        detectAndNotifyMatchChanges("FootyMetrics Opta");
       }
       return footyMetricsData;
     } catch {
@@ -885,21 +887,485 @@
     document.documentElement.setAttribute("data-theme", state.theme === "dark" ? "dark" : "light");
   }
 
-  function showToast(msg) {
+  function showToast(msg, opts = null) {
     const container = document.getElementById("toastContainer");
     if (!container) return;
     const toast = document.createElement("div");
-    toast.className = "toast";
-    toast.innerHTML = `<span class="live-dot" style="background:#13A87E;"></span><span>${escapeHtml(msg)}</span>`;
+    if (opts && typeof opts === "object" && opts.title) {
+      const nType = opts.type || "new_match";
+      const dotColor = nType === "goal" ? "#ef4444" : nType === "live" ? "#f97316" : nType === "odds_update" ? "#3b82f6" : nType === "settled" ? "#f59e0b" : "#10b981";
+      toast.className = "toast toast-rich";
+      toast.setAttribute("data-notif-type", nType);
+      toast.innerHTML = `
+        <span class="live-dot" style="background:${dotColor};margin-top:4px;flex-shrink:0;"></span>
+        <div style="min-width:0;flex:1;">
+          <div style="font-weight:800;font-size:12.5px;line-height:1.25;">${escapeHtml(opts.title)}</div>
+          ${opts.body ? `<div style="font-size:11.5px;opacity:0.86;margin-top:2px;line-height:1.3;">${escapeHtml(opts.body)}</div>` : ""}
+        </div>
+      `;
+      if (opts.matchId || opts.route) {
+        toast.addEventListener("click", () => {
+          toast.remove();
+          if (opts.matchId && typeof openMatchModal === "function") openMatchModal(opts.matchId);
+          else if (opts.route && typeof navigate === "function") navigate(opts.route);
+        });
+      }
+    } else {
+      toast.className = "toast";
+      toast.innerHTML = `<span class="live-dot" style="background:#13A87E;"></span><span>${escapeHtml(msg)}</span>`;
+    }
     container.appendChild(toast);
+    // Keep at most 4 stacked toasts
+    while (container.children.length > 4) {
+      container.firstElementChild?.remove();
+    }
+    const ttl = opts?.durationMs || (opts?.title ? 5500 : 3000);
     setTimeout(() => {
       toast.style.opacity = "0";
-      toast.style.transition = "opacity 0.2s";
-      setTimeout(() => toast.remove(), 220);
-    }, 3000);
+      toast.style.transition = "opacity 0.25s";
+      setTimeout(() => toast.remove(), 260);
+    }, ttl);
   }
   if (typeof window !== "undefined") {
     window.showToast = showToast;
+  }
+
+  // ============ AUTONOMOUS LIVE MATCH & NEW DROP NOTIFICATION ENGINE ============
+  const NOTIF_LOG_KEY = "amg_notif_log_v1";
+  const NOTIF_SOUND_KEY = "amg_notif_sound_v1";
+  const BASE_DOC_TITLE = typeof document !== "undefined" ? document.title : "Abradakabra Money God (AMG)";
+  let notifAudioCtx = null;
+
+  function loadStoredNotifLog() {
+    try {
+      const raw = localStorage.getItem(NOTIF_LOG_KEY);
+      const parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed.slice(0, 40) : [];
+    } catch {
+      return [];
+    }
+  }
+
+  function loadStoredNotifSound() {
+    try {
+      const v = localStorage.getItem(NOTIF_SOUND_KEY);
+      return v === null ? true : v === "1";
+    } catch {
+      return true;
+    }
+  }
+
+  const notifState = {
+    soundEnabled: loadStoredNotifSound(),
+    unreadCount: 0,
+    items: loadStoredNotifLog(),
+    baselineReady: false,
+    historyBaselineReady: false,
+    recentDedupe: new Map()
+  };
+
+  const knownMatchSnapshots = new Map();
+  const knownFinishedKeys = new Set();
+  const knownSettledHistoryIds = new Set();
+
+  function saveNotifLog() {
+    try {
+      localStorage.setItem(NOTIF_LOG_KEY, JSON.stringify(notifState.items.slice(0, 40)));
+    } catch {}
+  }
+
+  function playNotifChime(kind = "new_match") {
+    if (!notifState.soundEnabled || typeof window === "undefined") return;
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      if (!notifAudioCtx) notifAudioCtx = new AC();
+      if (notifAudioCtx.state === "suspended") notifAudioCtx.resume().catch(() => {});
+      const now = notifAudioCtx.currentTime;
+      const tones = kind === "goal" ? [880, 1174.66] : kind === "settled" ? [659.25, 987.77] : [587.33, 880];
+      tones.forEach((freq, i) => {
+        const osc = notifAudioCtx.createOscillator();
+        const gain = notifAudioCtx.createGain();
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(freq, now + i * 0.11);
+        gain.gain.setValueAtTime(0.0001, now + i * 0.11);
+        gain.gain.exponentialRampToValueAtTime(0.08, now + i * 0.11 + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + i * 0.11 + 0.22);
+        osc.connect(gain);
+        gain.connect(notifAudioCtx.destination);
+        osc.start(now + i * 0.11);
+        osc.stop(now + i * 0.11 + 0.24);
+      });
+    } catch {}
+  }
+
+  function getBrowserNotifPermission() {
+    if (typeof window === "undefined" || !("Notification" in window)) return "unsupported";
+    return Notification.permission;
+  }
+
+  async function requestBrowserNotifPermission(showFeedback = true) {
+    if (typeof window === "undefined" || !("Notification" in window)) {
+      if (showFeedback) showToast("Browser desktop alerts are not supported in this browser — in-app & sound alerts remain active.");
+      return "unsupported";
+    }
+    try {
+      const perm = await Notification.requestPermission();
+      renderNotifPanel();
+      if (showFeedback) {
+        if (perm === "granted") {
+          showToast("Desktop & background alerts activated!", { type: "new_match", title: "🔔 Desktop Push Alerts Active", body: "You will now receive instant alerts whenever new matches drop or live scores/odds update." });
+          playNotifChime("new_match");
+        } else if (perm === "denied") {
+          showToast("Browser blocked desktop popups — in-app toast & sound alerts remain active.");
+        }
+      }
+      return perm;
+    } catch {
+      return getBrowserNotifPermission();
+    }
+  }
+
+  function updateNotifBadge() {
+    const badge = document.getElementById("notifBadge");
+    if (badge) {
+      if (notifState.unreadCount > 0) {
+        badge.textContent = notifState.unreadCount > 99 ? "99+" : String(notifState.unreadCount);
+        badge.classList.remove("hidden");
+      } else {
+        badge.classList.add("hidden");
+      }
+    }
+    if (typeof document !== "undefined") {
+      if (document.hidden && notifState.unreadCount > 0) {
+        document.title = `(${notifState.unreadCount}) 🔔 Match Update · AMG`;
+      } else if (!document.hidden) {
+        document.title = BASE_DOC_TITLE;
+      }
+    }
+  }
+
+  if (typeof document !== "undefined") {
+    document.addEventListener("visibilitychange", () => {
+      if (!document.hidden) {
+        document.title = BASE_DOC_TITLE;
+      }
+    });
+  }
+
+  function renderNotifPanel() {
+    const panel = document.getElementById("notifPanel");
+    if (!panel) return;
+    const perm = getBrowserNotifPermission();
+    const permBadge = perm === "granted"
+      ? `<span class="sure-pill-tag" style="background:rgba(16,185,129,0.16);color:#10b981;font-weight:800;font-size:10px;">🟢 Desktop Push ON</span>`
+      : perm === "denied"
+        ? `<span class="sure-pill-tag" style="background:rgba(239,68,68,0.14);color:#ef4444;font-weight:800;font-size:10px;">In-App + Sound ON</span>`
+        : `<button type="button" class="btn-subtle text-xs" data-notif-enable="1" style="background:#059669;color:#fff;border-color:#059669;font-weight:800;padding:4px 9px;">🔔 Enable Desktop Push</button>`;
+
+    panel.innerHTML = `
+      <div class="flex items-center justify-between gap-2 pb-2 mb-2" style="border-bottom:1px solid var(--border);">
+        <div>
+          <div class="font-bold text-sm">🔔 Live Match &amp; Drop Alerts</div>
+          <div class="text-xs text-muted">Auto-alerts on new matches, kickoffs, goals, odds moves &amp; FT</div>
+        </div>
+      </div>
+      <div class="flex items-center justify-between gap-1.5 flex-wrap mb-2.5">
+        ${permBadge}
+        <div class="flex items-center gap-1.5">
+          <button type="button" class="btn-subtle text-xs" data-notif-sound="1" style="padding:4px 8px;font-weight:700;">${notifState.soundEnabled ? "🔊 Sound ON" : "🔇 Muted"}</button>
+          <button type="button" class="btn-subtle text-xs" data-notif-test="1" style="padding:4px 8px;font-weight:700;">⚡ Test</button>
+          ${notifState.items.length > 0 ? `<button type="button" class="btn-subtle text-xs" data-notif-clear="1" style="padding:4px 8px;">Clear</button>` : ""}
+        </div>
+      </div>
+      ${notifState.items.length === 0
+        ? `<div class="text-xs text-muted p-3 text-center">🟢 Alert engine armed — waiting for new matches or live match updates across the 10 system leagues.</div>`
+        : `<div>
+            ${notifState.items.slice(0, 25).map((n) => `
+              <div class="notif-item" data-type="${escapeHtml(n.type || "new_match")}" data-notif-open="${escapeHtml(n.matchId || "")}" data-notif-route="${escapeHtml(n.route || "")}">
+                <div class="flex items-center justify-between gap-2">
+                  <strong class="text-xs">${escapeHtml(n.title)}</strong>
+                  <span class="font-mono text-muted" style="font-size:10px;white-space:nowrap;">${escapeHtml(n.timeLabel || "")}</span>
+                </div>
+                ${n.body ? `<div class="text-xs text-text-secondary mt-0.5">${escapeHtml(n.body)}</div>` : ""}
+              </div>
+            `).join("")}
+          </div>`
+      }
+    `;
+  }
+
+  function dispatchSystemNotification({ type = "new_match", title, body = "", matchId = null, route = null, silent = false, dedupeKey = null }) {
+    if (!title) return;
+    const nowMs = Date.now();
+    const dKey = dedupeKey || `${type}::${title}::${body}`;
+    const lastMs = notifState.recentDedupe.get(dKey) || 0;
+    if (nowMs - lastMs < 90000) return;
+    notifState.recentDedupe.set(dKey, nowMs);
+    if (notifState.recentDedupe.size > 150) {
+      for (const [k, t] of notifState.recentDedupe.entries()) {
+        if (nowMs - t > 180000) notifState.recentDedupe.delete(k);
+      }
+    }
+
+    const timeLabel = new Date(nowMs).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+    notifState.items.unshift({
+      id: `n-${nowMs}-${Math.random().toString(36).slice(2, 6)}`,
+      type,
+      title,
+      body,
+      matchId,
+      route,
+      timeLabel,
+      ts: nowMs
+    });
+    if (notifState.items.length > 40) notifState.items.length = 40;
+    saveNotifLog();
+
+    if (!silent) {
+      notifState.unreadCount++;
+      updateNotifBadge();
+      showToast(`${title}${body ? ` — ${body}` : ""}`, { type, title, body, matchId, route });
+      playNotifChime(type);
+
+      if (typeof window !== "undefined" && "Notification" in window && Notification.permission === "granted") {
+        try {
+          const osNotif = new Notification(title, {
+            body: body || "Abradakabra Money God (AMG) Live System Update",
+            icon: "/assets/motexiz-mark.svg",
+            tag: dKey
+          });
+          osNotif.onclick = () => {
+            try { window.focus(); } catch {}
+            if (matchId && typeof openMatchModal === "function") openMatchModal(matchId);
+            else if (route && typeof navigate === "function") navigate(route);
+            osNotif.close();
+          };
+        } catch {}
+      }
+    }
+    const panel = document.getElementById("notifPanel");
+    if (panel && !panel.classList.contains("hidden")) {
+      renderNotifPanel();
+    }
+  }
+
+  function makeNotifPairKey(homeName, awayName) {
+    const clean = (s) => String(s || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "").trim();
+    return `${clean(homeName)}::${clean(awayName)}`;
+  }
+
+  function detectAndNotifyMatchChanges(sourceLabel = "System Sync") {
+    try {
+      const activePool = getUnifiedSystemActiveGames();
+      const newDrops = [];
+      const liveKickoffs = [];
+      const scoreUpdates = [];
+      const oddsUpdates = [];
+
+      for (const m of activePool) {
+        const hName = m.homeTeamName || TEAMS[m.home]?.name || "";
+        const aName = m.awayTeamName || TEAMS[m.away]?.name || "";
+        if (!hName || !aName) continue;
+        const pKey = makeNotifPairKey(hName, aName);
+        const lgName = getLeagueInfo(m)?.name || m.leagueName || "System League";
+        const isLive = isMatchTrulyLive(m);
+        const hScore = Number.isFinite(Number(m.homeScore)) ? Number(m.homeScore) : null;
+        const aScore = Number.isFinite(Number(m.awayScore)) ? Number(m.awayScore) : null;
+        const tip = RT?.computeOptaIntelTipForMatch ? RT.computeOptaIntelTipForMatch(m, footyMetricsData) : null;
+        const curOdd = Number(tip?.bookieOdd || tip?.odd || m.bestOdds?.dc1X || m.odds?.home || 0);
+
+        const prev = knownMatchSnapshots.get(pKey);
+        const nextSnap = {
+          id: m.id,
+          home: hName,
+          away: aName,
+          league: lgName,
+          isLive,
+          homeScore: hScore,
+          awayScore: aScore,
+          clock: m.liveClock || m.displayTime || "",
+          tipLabel: tip?.tipLabel || "",
+          autoGrade: tip?.autoGrade || "",
+          isLock: Boolean(tip?.isDailyWinningLock),
+          odd: curOdd
+        };
+
+        if (!prev) {
+          knownMatchSnapshots.set(pKey, nextSnap);
+          if (notifState.baselineReady) {
+            newDrops.push(nextSnap);
+          }
+        } else {
+          if (notifState.baselineReady) {
+            if (!prev.isLive && nextSnap.isLive) {
+              liveKickoffs.push(nextSnap);
+            }
+            if (
+              nextSnap.isLive &&
+              hScore !== null &&
+              aScore !== null &&
+              prev.homeScore !== null &&
+              prev.awayScore !== null &&
+              (hScore !== prev.homeScore || aScore !== prev.awayScore)
+            ) {
+              scoreUpdates.push(nextSnap);
+            }
+            if (
+              (!prev.isLock && nextSnap.isLock) ||
+              (prev.odd > 1.05 && nextSnap.odd > 1.05 && Math.abs(prev.odd - nextSnap.odd) >= 0.08 && nextSnap.tipLabel)
+            ) {
+              oddsUpdates.push({ prev, next: nextSnap });
+            }
+          }
+          knownMatchSnapshots.set(pKey, { ...prev, ...nextSnap });
+        }
+      }
+
+      // Track newly finished matches today
+      const newlyFinished = [];
+      for (const fm of finishedTodayMatches || []) {
+        const hName = fm.homeTeamName || TEAMS[fm.home]?.name || "";
+        const aName = fm.awayTeamName || TEAMS[fm.away]?.name || "";
+        if (!hName || !aName) continue;
+        const pKey = makeNotifPairKey(hName, aName);
+        if (!knownFinishedKeys.has(pKey)) {
+          knownFinishedKeys.add(pKey);
+          if (notifState.baselineReady && knownMatchSnapshots.has(pKey)) {
+            newlyFinished.push({
+              id: fm.id,
+              home: hName,
+              away: aName,
+              homeScore: fm.homeScore,
+              awayScore: fm.awayScore,
+              league: getLeagueInfo(fm)?.name || fm.leagueName || "System League"
+            });
+          }
+        }
+      }
+
+      if (!notifState.baselineReady) {
+        if (activePool.length > 0 || (finishedTodayMatches || []).length > 0) {
+          notifState.baselineReady = true;
+          dispatchSystemNotification({
+            type: "system",
+            title: "🟢 Live Match Alert Engine Armed",
+            body: `Tracking ${activePool.length} active match${activePool.length === 1 ? "" : "es"} across the 10 system leagues — auto-notifying on new drops & updates.`,
+            silent: true,
+            dedupeKey: "system-armed-init"
+          });
+        }
+        return;
+      }
+
+      // 1. New Matches Dropped!
+      if (newDrops.length >= 3) {
+        const locks = newDrops.filter((d) => d.isLock);
+        const top = locks[0] || newDrops[0];
+        dispatchSystemNotification({
+          type: "new_match",
+          title: `🆕 ${newDrops.length} New Matches Dropped! (${sourceLabel})`,
+          body: `${locks.length > 0 ? `🔒 ${locks.length} Daily Lock · ` : ""}Top: ${top.home} vs ${top.away}${top.tipLabel ? ` (${top.tipLabel} @ ${top.odd.toFixed(2)})` : ""}`,
+          matchId: top.id,
+          route: "/winning-league",
+          dedupeKey: `batch-drop::${newDrops.map((d) => d.home).sort().join(",")}`
+        });
+      } else {
+        for (const d of newDrops) {
+          dispatchSystemNotification({
+            type: "new_match",
+            title: d.isLock ? `🔒 New Daily Winning Lock · ${d.league}` : `🆕 New Match Dropped · ${d.league}`,
+            body: `${d.home} vs ${d.away}${d.tipLabel ? ` · 🎯 ${d.tipLabel} @ ${d.odd.toFixed(2)}` : ""}`,
+            matchId: d.id,
+            route: "/winning-league",
+            dedupeKey: `drop::${makeNotifPairKey(d.home, d.away)}`
+          });
+        }
+      }
+
+      // 2. Kickoff / Went LIVE
+      for (const k of liveKickoffs.slice(0, 3)) {
+        dispatchSystemNotification({
+          type: "live",
+          title: `🔴 Match Now LIVE · ${k.league}`,
+          body: `${k.home} vs ${k.away} has kicked off!`,
+          matchId: k.id,
+          route: "/live",
+          dedupeKey: `live::${makeNotifPairKey(k.home, k.away)}`
+        });
+      }
+
+      // 3. Live Score / Goal Updates
+      for (const s of scoreUpdates.slice(0, 3)) {
+        dispatchSystemNotification({
+          type: "goal",
+          title: `⚽ Goal Update · ${s.league}`,
+          body: `${s.home} ${s.homeScore} - ${s.awayScore} ${s.away} (${s.clock || "LIVE"})`,
+          matchId: s.id,
+          route: "/live",
+          dedupeKey: `goal::${makeNotifPairKey(s.home, s.away)}::${s.homeScore}-${s.awayScore}`
+        });
+      }
+
+      // 4. Odds / Tip Lock Upgrades
+      for (const u of oddsUpdates.slice(0, 2)) {
+        const upgraded = !u.prev.isLock && u.next.isLock;
+        dispatchSystemNotification({
+          type: "odds_update",
+          title: upgraded ? `🔒 Upgraded to Daily Lock · ${u.next.league}` : `⚡ Match Odds Updated · ${u.next.league}`,
+          body: `${u.next.home} vs ${u.next.away} · ${u.next.tipLabel} (${u.prev.odd.toFixed(2)} → ${u.next.odd.toFixed(2)})`,
+          matchId: u.next.id,
+          dedupeKey: `odds::${makeNotifPairKey(u.next.home, u.next.away)}::${u.next.odd.toFixed(2)}::${u.next.autoGrade}`
+        });
+      }
+
+      // 5. Newly Finished Matches
+      for (const f of newlyFinished.slice(0, 3)) {
+        dispatchSystemNotification({
+          type: "settled",
+          title: `🏁 Full-Time Result · ${f.league}`,
+          body: `${f.home} ${f.homeScore ?? 0} - ${f.awayScore ?? 0} ${f.away} (FT)`,
+          route: "/history",
+          dedupeKey: `ft::${makeNotifPairKey(f.home, f.away)}`
+        });
+      }
+    } catch {}
+  }
+
+  function detectAndNotifyHistorySettlements() {
+    const items = tipHistoryData?.items || [];
+    if (items.length === 0) return;
+    if (!notifState.historyBaselineReady) {
+      for (const it of items) {
+        if (it.result === "WON" || it.result === "LOST") knownSettledHistoryIds.add(it.id);
+      }
+      notifState.historyBaselineReady = true;
+      return;
+    }
+    for (const it of items) {
+      if ((it.result === "WON" || it.result === "LOST") && !knownSettledHistoryIds.has(it.id)) {
+        knownSettledHistoryIds.add(it.id);
+        const isWon = it.result === "WON";
+        dispatchSystemNotification({
+          type: "settled",
+          title: isWon ? `✅ Tip WON · ${it.league}` : `📊 Tip Settled · ${it.league}`,
+          body: `${it.home} ${it.homeScore ?? ""}-${it.awayScore ?? ""} ${it.away} · ${it.market} @ ${Number(it.odds || 1.3).toFixed(2)}`,
+          route: "/history",
+          dedupeKey: `hist::${it.id}::${it.result}`
+        });
+      }
+    }
+  }
+
+  // Silently request browser desktop notification permission on the user's very first interaction if undecided
+  if (typeof window !== "undefined") {
+    const autoAskOnce = () => {
+      if (getBrowserNotifPermission() === "default") {
+        requestBrowserNotifPermission(false);
+      }
+      window.removeEventListener("pointerdown", autoAskOnce);
+    };
+    window.addEventListener("pointerdown", autoAskOnce, { once: true, passive: true });
   }
 
   function formatOdds(decimalVal) {
@@ -10033,6 +10499,7 @@
           updatedScan = true;
           mergeBookmakerGamesIntoLiveMatches();
           recomputeSlips();
+          detectAndNotifyMatchChanges("SportyBet & Football.com");
           scheduleBackgroundUiRefresh(state.route === "/", 300);
         }
       }
@@ -10069,6 +10536,7 @@
       lastSyncIso = res.fetchedAt;
       isLoadingRealtime = false;
       recomputeSlips();
+      detectAndNotifyMatchChanges("ESPN & OneFootball Live");
       scheduleBackgroundUiRefresh(state.route === "/", 300);
       if (showSuccessToast) {
         showToast(`Synced ${liveMatches.length} real-time matches.`);
@@ -10110,12 +10578,89 @@
       return;
     }
 
+    // Fast-path: Live Notification Bell & Panel Controls
+    if (e.target.closest("#notifBellBtn")) {
+      const panel = document.getElementById("notifPanel");
+      const btn = document.getElementById("notifBellBtn");
+      if (panel) {
+        const opening = panel.classList.contains("hidden");
+        document.getElementById("settingsMenu")?.classList.add("hidden");
+        if (opening) {
+          notifState.unreadCount = 0;
+          updateNotifBadge();
+          renderNotifPanel();
+          panel.classList.remove("hidden");
+          btn?.setAttribute("aria-expanded", "true");
+        } else {
+          panel.classList.add("hidden");
+          btn?.setAttribute("aria-expanded", "false");
+        }
+      }
+      return;
+    }
+
+    if (e.target.closest("[data-notif-enable]")) {
+      requestBrowserNotifPermission(true);
+      return;
+    }
+
+    if (e.target.closest("[data-notif-sound]")) {
+      notifState.soundEnabled = !notifState.soundEnabled;
+      try { localStorage.setItem(NOTIF_SOUND_KEY, notifState.soundEnabled ? "1" : "0"); } catch {}
+      renderNotifPanel();
+      if (notifState.soundEnabled) playNotifChime("new_match");
+      showToast(notifState.soundEnabled ? "🔊 Match alert sound enabled" : "🔇 Match alert sound muted");
+      return;
+    }
+
+    if (e.target.closest("[data-notif-test]")) {
+      const sample = getUnifiedSystemActiveGames()[0];
+      const hName = sample ? (sample.homeTeamName || TEAMS[sample.home]?.name || "System Match") : "River Plate";
+      const aName = sample ? (sample.awayTeamName || TEAMS[sample.away]?.name || "Opponent") : "Boca Juniors";
+      const lgName = sample ? (getLeagueInfo(sample)?.name || sample.leagueName || "System League") : "Argentina Primera LPF";
+      dispatchSystemNotification({
+        type: "new_match",
+        title: `🔔 Live Alert Active · ${lgName}`,
+        body: `Verified: ${hName} vs ${aName} — notifications fire automatically on new drops, kickoffs, goals & odds updates.`,
+        matchId: sample?.id || null,
+        dedupeKey: `test-alert-${Date.now()}`
+      });
+      return;
+    }
+
+    if (e.target.closest("[data-notif-clear]")) {
+      notifState.items = [];
+      notifState.unreadCount = 0;
+      saveNotifLog();
+      updateNotifBadge();
+      renderNotifPanel();
+      return;
+    }
+
+    const notifOpenEl = e.target.closest("[data-notif-open]");
+    if (notifOpenEl) {
+      const mId = notifOpenEl.getAttribute("data-notif-open");
+      const rt = notifOpenEl.getAttribute("data-notif-route");
+      document.getElementById("notifPanel")?.classList.add("hidden");
+      document.getElementById("notifBellBtn")?.setAttribute("aria-expanded", "false");
+      if (mId && typeof openMatchModal === "function") openMatchModal(mId);
+      else if (rt && typeof navigate === "function") navigate(rt);
+      return;
+    }
+
     // Fast-path: Skip inert elements (backgrounds, containers, plain text) in 0.05ms (zero cascade latency)
-    const actionable = e.target.closest("button, a, input, select, textarea, [data-route], [data-filter], [data-date], [data-match-id], [data-news-id], [data-legal], [data-select-tier], [data-drop-filter], [data-ppg-cat], [data-sport-filter], [data-stat-market], [data-statprops-cat], [data-statprops-filter], [data-statprops-refresh], [data-tier-jump], [data-runin-sport], [data-runin-league], [data-runin-filter], [data-runin-refresh], [data-toggle-runin-team], [data-strong-filter], [data-worst-filter], [data-intel-tab], [data-power-cat], [data-mismatch-cat], [data-rescan-bookmakers], [data-handicap-filter], [data-special-tab], [data-special-filter], [data-2h-tab], [data-2h-filter], [data-2h-today-filter], [data-2h-today-sort], [data-2h-refresh], [data-copy-tip], [data-copy-gameid], [data-quick-stake], [data-regen-slip], [data-toggle-factors], [data-hydrate-match], [data-follow-club], [data-follow-league], [data-standings-tab], [data-standings-refresh], [data-runin-tip-copy], [data-toggle-all-countries], [data-close-modal], [data-match-tab], #settingsBtn, #toggleThemeBtn, #toggleTickerBtn, #refreshMatchesBtn, #copySureSlipBtn, #expandAllFactorsBtn, #modalBackdrop");
+    const actionable = e.target.closest("button, a, input, select, textarea, [data-route], [data-filter], [data-date], [data-match-id], [data-news-id], [data-legal], [data-select-tier], [data-drop-filter], [data-ppg-cat], [data-sport-filter], [data-stat-market], [data-statprops-cat], [data-statprops-filter], [data-statprops-refresh], [data-tier-jump], [data-runin-sport], [data-runin-league], [data-runin-filter], [data-runin-refresh], [data-toggle-runin-team], [data-strong-filter], [data-worst-filter], [data-intel-tab], [data-power-cat], [data-mismatch-cat], [data-rescan-bookmakers], [data-handicap-filter], [data-special-tab], [data-special-filter], [data-2h-tab], [data-2h-filter], [data-2h-today-filter], [data-2h-today-sort], [data-2h-refresh], [data-copy-tip], [data-copy-gameid], [data-quick-stake], [data-regen-slip], [data-toggle-factors], [data-hydrate-match], [data-follow-club], [data-follow-league], [data-standings-tab], [data-standings-refresh], [data-runin-tip-copy], [data-toggle-all-countries], [data-close-modal], [data-match-tab], [data-notif-enable], [data-notif-sound], [data-notif-test], [data-notif-clear], [data-notif-open], #notifBellBtn, #settingsBtn, #toggleThemeBtn, #toggleTickerBtn, #refreshMatchesBtn, #copySureSlipBtn, #expandAllFactorsBtn, #modalBackdrop");
     if (!actionable) {
       if (!e.target.closest("#settingsMenu") && !e.target.closest("#settingsBtn")) {
         const sm = document.getElementById("settingsMenu");
         if (sm && !sm.classList.contains("hidden")) sm.classList.add("hidden");
+      }
+      if (!e.target.closest("#notifPanel") && !e.target.closest("#notifBellBtn")) {
+        const np = document.getElementById("notifPanel");
+        if (np && !np.classList.contains("hidden")) {
+          np.classList.add("hidden");
+          document.getElementById("notifBellBtn")?.setAttribute("aria-expanded", "false");
+        }
       }
       if (!e.target.closest(".search-wrap")) {
         const sd = document.getElementById("searchDropdown");
@@ -11023,6 +11568,7 @@
   // Enforce 100% Autonomous Mode (zero manual toggles or manual refresh needed)
   state.liveTicker = true;
   state.oddsFormat = "decimal";
+  updateNotifBadge();
 
   // Autonomous Mission Intervals: 10s HUD + Date Rollover | 30s Played-Time Reconciliation | 60s Live | 90s Bookmakers | 2m History | 3m Opta | 5m Standings
   setInterval(() => {
@@ -11034,6 +11580,15 @@
     if (rolled) {
       liveMatches = liveMatches.filter((m) => isMatchTrulyLive(m) || m.date === DATA.todayIso);
       finishedTodayMatches = [];
+      knownMatchSnapshots.clear();
+      knownFinishedKeys.clear();
+      dispatchSystemNotification({
+        type: "new_match",
+        title: `📅 New Matchday Opened (${DATA.todayIso})`,
+        body: "System rolled over to today's fresh slate — scanning all 10 leagues for new drops & Daily Winning Locks.",
+        route: "/",
+        dedupeKey: `rollover::${DATA.todayIso}`
+      });
       syncRealtimeFeed(false);
       syncBookmakerMismatchFeed(true, false);
       loadFootyMetricsIntelligence(true);

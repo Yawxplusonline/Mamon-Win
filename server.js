@@ -253,6 +253,7 @@ async function runMissionJob(sourceKey, forceRefresh = true) {
     broadcastSse("feed_update", {
       source: sourceKey,
       ts: slot.lastOkAt,
+      meta: slot.meta || {},
       telemetry: getTelemetrySnapshot()
     });
     return result;

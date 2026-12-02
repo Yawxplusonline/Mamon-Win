@@ -3,6 +3,8 @@
   "framework": null,
   "rewrites": [
     { "source": "/live", "destination": "/index.html" },
+    { "source": "/today", "destination": "/index.html" },
+    { "source": "/winning-league", "destination": "/index.html" },
     { "source": "/upcoming", "destination": "/index.html" },
     { "source": "/matches", "destination": "/index.html" },
     { "source": "/sure-odds", "destination": "/index.html" },

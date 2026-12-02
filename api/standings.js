@@ -9,24 +9,26 @@ const STANDINGS_LEAGUES = [
     slug: "denmark-first-division",
     espnCode: "den.2",
     soccerStatsCode: "denmark2",
+    theSportsDbId: "4683",
     name: "Denmark First Division",
     country: "Denmark",
     region: "Europe (UEFA)",
     level: "Domestic 2nd Tier (Denmark)",
     flag: "🇩🇰",
-    sources: ["soccerstats", "espn"]
+    sources: ["soccerstats", "thesportsdb", "espn"]
   },
   {
     code: "iran",
     slug: "iran-persian-gulf-pro-league",
     espnCode: "irn.1",
     soccerStatsCode: "iran",
+    theSportsDbId: "4742",
     name: "Iran Persian Gulf Pro League",
     country: "Iran",
     region: "Asia (AFC)",
     level: "Domestic Top Tier (Iran)",
     flag: "🇮🇷",
-    sources: ["soccerstats", "espn"]
+    sources: ["soccerstats", "thesportsdb", "espn"]
   },
   {
     code: "afc2",
@@ -93,12 +95,13 @@ const STANDINGS_LEAGUES = [
     slug: "morocco-botola-pro",
     espnCode: "mar.1",
     soccerStatsCode: "morocco",
+    theSportsDbId: "4520",
     name: "Morocco League (Botola Pro)",
     country: "Morocco",
     region: "Africa (CAF)",
     level: "Domestic Top Tier (Morocco)",
     flag: "🇲🇦",
-    sources: ["soccerstats", "espn"]
+    sources: ["soccerstats", "thesportsdb", "espn"]
   },
   {
     code: "southafrica",

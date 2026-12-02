@@ -6436,9 +6436,10 @@ window.MAMON_REALTIME = (() => {
     // Step 1: Fetch all 10 standings + per-league ESPN scoreboards + master scoreboard + OneFootball in parallel
     const standingsPromise = fetchStandingsAndInjuries(true);
     const espnSystemCodes = ["afc.cup", "arg.1", "gha.1", "caf.nations", "caf.confed", "rsa.1", "den.2"];
+    const todayYmd = datesToFetch[0].ymd;
     const priorityPromise = Promise.all(
       espnSystemCodes.map((code) =>
-        fetchJson(`https://site.api.espn.com/apis/site/v2/sports/soccer/${code}/scoreboard`, 4500)
+        fetchJson(`https://site.api.espn.com/apis/site/v2/sports/soccer/${code}/scoreboard?dates=${todayYmd}`, 4500)
           .then((json) => ({ code, json }))
           .catch(() => null)
       )
@@ -6485,6 +6486,10 @@ window.MAMON_REALTIME = (() => {
           if (parsed.date === datesToFetch[0].iso && !finishedTodayMap.has(parsed.espnId)) {
             finishedTodayMap.set(parsed.espnId, parsed);
           }
+          continue;
+        }
+        // Strict Today-Only Guard: never admit future-day fixtures (e.g. tomorrow or +2 days) into Today's slate
+        if (parsed.status !== "LIVE" && parsed.date && parsed.date !== todayOnlyIso) {
           continue;
         }
         // Always let explicit league board override generic /all/board entry
@@ -6583,7 +6588,7 @@ window.MAMON_REALTIME = (() => {
           }
         } else {
           const parsedOf = parseOneFootballMatch(ofm);
-          if (parsedOf && !activeMap.has(parsedOf.id)) {
+          if (parsedOf && (parsedOf.status === "LIVE" || !parsedOf.date || parsedOf.date === todayOnlyIso) && !activeMap.has(parsedOf.id)) {
             activeMap.set(parsedOf.id, parsedOf);
           }
         }
@@ -6595,14 +6600,9 @@ window.MAMON_REALTIME = (() => {
       Array.from(finishedTodayMap.values()),
       Date.now()
     );
-    const horizonMs = Date.now() + 72 * 3600 * 1000;
     const activeMatches = deduplicateMatches(
       reconciled.activeRemaining
-        .filter((m) => {
-          if (m.status === "LIVE" || m.date === todayOnlyIso) return true;
-          const ko = resolveKickoffMs(m);
-          return Number.isFinite(ko) && ko >= Date.now() - 3 * 3600000 && ko <= horizonMs;
-        })
+        .filter((m) => m.status === "LIVE" || m.date === todayOnlyIso)
         .filter((m) => !isNcaaOrWomenSoccer(m.country, m.leagueName, m.leagueSlug, m.homeTeamName, m.awayTeamName, DATA.TEAMS?.[m.home]?.name, DATA.TEAMS?.[m.away]?.name))
     ).sort((a, b) => {
       if (a.status === "LIVE" && b.status !== "LIVE") return -1;

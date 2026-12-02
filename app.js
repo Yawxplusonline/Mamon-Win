@@ -3314,6 +3314,12 @@
     const upsertMatch = (m) => {
       if (!m || m.status === "FT" || m.isCompleted || m.isAbandoned) return;
       if (isNcaaOrWomenMatch(m)) return;
+      // Strict Today-Only Guard: never leak future-day matches (e.g. tomorrow or Dec 4) into Today's tips/scanners
+      const mIsLive = m.status === "LIVE" || m.isLive === true;
+      const rawTs = Number(m.timestamp || m.estimateStartTime || 0);
+      const tsMs = rawTs > 0 && rawTs < 1e12 ? rawTs * 1000 : rawTs;
+      const mDate = String(m.date || m.isoDate || (tsMs ? new Date(tsMs).toISOString().slice(0, 10) : "")).slice(0, 10);
+      if (!mIsLive && mDate && mDate !== todayIso) return;
       const hName = m.homeTeamName || TEAMS[m.home]?.name || "";
       const aName = m.awayTeamName || TEAMS[m.away]?.name || "";
       if (!hName || !aName) return;
@@ -3391,8 +3397,8 @@
       });
     }
 
-    // 3. FootyMetrics direct fixtures
-    for (const f of [...(footyMetricsData?.fixtures || []), ...(footyMetricsData?.upcomingFixtures || [])]) {
+    // 3. FootyMetrics direct fixtures (Strictly Today's fixtures only — never pull future upcomingFixtures)
+    for (const f of footyMetricsData?.fixtures || []) {
       if (!f || f.status === "FT") continue;
       const hName = cleanTeamDisplayNameClient(f.home?.name || "");
       const aName = cleanTeamDisplayNameClient(f.away?.name || "");

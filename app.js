@@ -2142,31 +2142,32 @@
         </div>
       </div>
 
-      <!-- Interactive Stake-to-Win Calculator -->
+      <!-- Autonomous Fractional Kelly Stake & Payout Engine (Zero Manual Input) -->
+      ${(() => {
+        const slipProb = slip.legs.length > 0
+          ? slip.legs.reduce((acc, lg) => acc * Math.max(0.55, Math.min(0.92, Number(lg.prob || lg.confidencePct / 100 || 0.78))), 1)
+          : 0.50;
+        const autoOdds = Math.max(1.10, Number(slip.totalOdds || 2.0));
+        const rawKelly = ((slipProb * (autoOdds - 1)) - (1 - slipProb)) / Math.max(0.05, autoOdds - 1);
+        const autoKellyPct = Math.round(Math.max(1.0, Math.min(5.0, (Number.isFinite(rawKelly) && rawKelly > 0 ? rawKelly * 0.25 : 0.02) * 100)) * 10) / 10;
+        const autoStake = Math.round(autoKellyPct * 10);
+        const autoReturn = autoStake * autoOdds;
+        const autoNet = Math.max(0, autoReturn - autoStake);
+        return `
       <section class="stake-calc-panel">
         <div class="flex items-center justify-between gap-2 flex-wrap">
           <div>
-            <h2 class="font-headline text-lg font-bold">${escapeHtml(slip.title)} · Stake to Win Calculator</h2>
-            <p class="text-xs text-text-secondary">${slip.legs.length} pre-match fixtures (&ge;5 hours before KO) &middot; Zero in-play or fake games</p>
+            <h2 class="font-headline text-lg font-bold">${escapeHtml(slip.title)} · Autonomous Kelly Stake Engine</h2>
+            <p class="text-xs text-text-secondary">100% Automated Quarter-Kelly Bankroll Sizing · Zero manual inputs · Auto-locked highest +EV slip</p>
           </div>
-          <div class="flex items-center gap-2 flex-wrap">
-            ${[10, 25, 50, 100, 500]
-              .map((amt) => `<button type="button" class="quick-stake-btn${Number(state.stakeAmount) === amt ? " is-active" : ""}" data-quick-stake="${amt}">${CURRENCIES[state.stakeCurrency]?.symbol || ""}${amt}</button>`)
-              .join("")}
-          </div>
+          <span class="sure-pill-tag" style="background:rgba(16,185,129,0.16);color:#10b981;border:1px solid rgba(16,185,129,0.35);font-weight:800;">🟢 AUTO-KELLY ${autoKellyPct}% BANKROLL</span>
         </div>
 
         <div class="stake-calc-grid">
-          <div>
-            <label class="text-xs font-semibold text-text-secondary block mb-1" for="sureStakeInput">Your Stake Amount</label>
-            <div class="stake-input-row">
-              <select id="sureCurrencySelect" aria-label="Currency">
-                ${Object.entries(CURRENCIES)
-                  .map(([code, c]) => `<option value="${code}"${state.stakeCurrency === code ? " selected" : ""}>${c.label}</option>`)
-                  .join("")}
-              </select>
-              <input id="sureStakeInput" type="number" min="1" step="any" value="${escapeHtml(String(state.stakeAmount))}" aria-label="Stake amount">
-            </div>
+          <div class="payout-metric-card">
+            <span class="lbl">Auto-Optimal Stake</span>
+            <span class="val font-mono">${formatMoney(autoStake)}</span>
+            <span class="text-xs text-muted mt-1">Auto-sized at ${autoKellyPct}% Kelly</span>
           </div>
 
           <div class="payout-metric-card">
@@ -2175,20 +2176,22 @@
           </div>
 
           <div class="payout-metric-card is-highlight">
-            <span class="lbl">Potential Win Return</span>
-            <span class="val" id="surePotentialReturn">${formatMoney(potentialWin)}</span>
-            <span class="text-xs text-muted mt-1">Net Profit: <strong id="sureNetProfit" class="font-mono text-text">${formatMoney(netProfit)}</strong></span>
+            <span class="lbl">Projected Auto-Win Return</span>
+            <span class="val" id="surePotentialReturn">${formatMoney(autoReturn)}</span>
+            <span class="text-xs text-muted mt-1">Projected Net Profit: <strong id="sureNetProfit" class="font-mono text-text">${formatMoney(autoNet)}</strong></span>
           </div>
         </div>
 
         <div class="flex items-center justify-between gap-2 flex-wrap mt-3 pt-3 border-t">
           <div class="flex items-center gap-2 flex-wrap">
-            <button type="button" class="analyze-inline-btn" data-regen-slip="1">↻ Shuffle Alternative Matches</button>
+            <span class="text-xs font-mono text-brand font-bold">⚡ Auto-Selected Best Slip · Updates Automatically</span>
             <button type="button" class="analyze-inline-btn" id="expandAllFactorsBtn">Toggle All 11-Factor Details</button>
           </div>
           <button type="button" class="btn-sure-cta" id="copySureSlipBtn">Copy ${escapeHtml(slip.title)} Slip</button>
         </div>
       </section>
+        `;
+      })()}
 
       <!-- Selected Real-Time Match Legs + 11-Factor Analysis -->
       <section class="panel">
@@ -2584,10 +2587,7 @@
                 <span class="text-xs text-muted">Showing live timing, half/period &amp; scorelines · Updates automatically</span>
               </div>
               <div class="toolbar-hdr-right">
-                <button type="button" class="refresh-btn" id="refreshMatchesBtn" title="Sync real-time scores from SportyBet, Football.com & ESPN">
-                  <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
-                  Sync Live
-                </button>
+                <span class="sure-pill-tag font-mono text-xs" style="background:rgba(16,185,129,0.14);color:#10b981;font-weight:800;">🟢 AUTO-SYNC LIVE</span>
               </div>
             </div>
           </div>
@@ -2670,10 +2670,7 @@
                   })
                   .join("")}
               </div>
-              <button type="button" class="refresh-btn" id="refreshMatchesBtn" title="Sync upcoming fixtures from SportyBet, Football.com &amp; ESPN">
-                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
-                Sync Fixtures
-              </button>
+              <span class="sure-pill-tag font-mono text-xs" style="background:rgba(16,185,129,0.14);color:#10b981;font-weight:800;">🟢 AUTO-SYNC LIVE</span>
             </div>
 
             <!-- Row 2: Full-Width Matchday Date Selector with Fixture Counts -->
@@ -2967,7 +2964,7 @@
           <span class="crest-backed" style="width:20px;height:20px;">${crestImg(lg.logo, displayLgName, "#0A7B5C", 20)}</span>
           <h2>${forcedSlug ? `${escapeHtml(displayLgName)} Live Standings` : "Live League Standings"}</h2>
           ${sourceBadge}
-          <button type="button" class="btn-subtle text-xs" data-standings-refresh="${escapeHtml(activeSlug)}" title="Refresh live standings for ${escapeHtml(displayLgName)}">${isFetchingThis ? "⏳ Syncing..." : "↻ Refresh"}</button>
+          <span class="sure-pill-tag font-mono text-xs" style="background:rgba(16,185,129,0.14);color:#10b981;font-weight:700;">${isFetchingThis ? "⏳ AUTO-SYNCING..." : "🟢 AUTO-SYNCED"}</span>
           <a class="see-all" href="/competitions/${escapeHtml(activeSlug)}" data-route="/competitions/${escapeHtml(activeSlug)}">Competition Hub</a>
         </div>
         ${
@@ -4621,40 +4618,15 @@
       </div>
     `;
 
-    const leagueSelectorHtml = isFootball
-      ? `
-        <div class="runin-league-selector-row">
-          <div class="runin-quick-tabs">
-            ${QUICK_LEAGUES.map((ql) => `
-              <button type="button" class="filter-chip${activeCode === ql.code ? " is-active" : ""}" data-runin-league="${ql.code}">${countryFlagBadgeHtml(ql.country, ql.flag, true)} <span>${escapeHtml(ql.label)}</span></button>
-            `).join("")}
-          </div>
-          <div class="runin-select-wrap">
-            <label class="runin-select-label" for="runinLeagueSelect">All 40 Leagues (Country)</label>
-            <select id="runinLeagueSelect" aria-label="Select any SoccerSTATS league">
-              ${catalog.map((lg) => `
-                <option value="${escapeHtml(lg.code)}"${activeCode === lg.code ? " selected" : ""}>${lg.country ? `${escapeHtml(lg.country)} · ` : ""}${escapeHtml(lg.name)}</option>
-              `).join("")}
-            </select>
-          </div>
+    const leagueSelectorHtml = `
+      <div class="runin-league-selector-row">
+        <div class="runin-quick-tabs">
+          ${QUICK_LEAGUES.map((ql) => `
+            <button type="button" class="filter-chip${activeCode === ql.code ? " is-active" : ""}" data-runin-league="${ql.code}">${countryFlagBadgeHtml(ql.country, ql.flag, true)} <span>${escapeHtml(ql.label)}</span></button>
+          `).join("")}
         </div>
-      `
-      : `
-        <div class="runin-league-selector-row">
-          <div class="runin-quick-tabs" style="align-items:center;">
-            <span class="text-xs font-mono" style="color:#D1E0D9; padding: 0 6px;">Showing all live &amp; upcoming <strong>${escapeHtml(spMeta.label)}</strong> competitions with real Sportradar played scorelines, venue PPG &amp; Strong PPG tips:</span>
-          </div>
-          <div class="runin-select-wrap">
-            <label class="runin-select-label" for="runinSportLeagueSelect">Filter ${escapeHtml(spMeta.label)} Tour / League</label>
-            <select id="runinSportLeagueSelect" aria-label="Filter tournament">
-              <option value="ALL"${(state.activeRuninSportLeague || "ALL") === "ALL" ? " selected" : ""}>All ${escapeHtml(spMeta.label)} Competitions (${multiData?.leaguesList?.length || 0})</option>
-              ${(multiData?.leaguesList || []).map((lName) => `
-                <option value="${escapeHtml(lName)}"${state.activeRuninSportLeague === lName ? " selected" : ""}>${escapeHtml(lName)}</option>
-              `).join("")}
-            </select>
-          </div>
-        </div>
-      `;
+      </div>
+    `;
 
     const scopeKey = isFootball ? activeCode : `runin:${activeSport}`;
     const tableBlockHtml = renderRuninTableBlock(filteredRows, {
@@ -4671,7 +4643,7 @@
             <span class="sure-pill-tag">OPPONENTS PLAYED (PLD) VS REMAINING (REM)</span>
             ${summaryInfo ? `<span class="sure-pill-tag">${summaryInfo.matchesPlayed} / ${summaryInfo.totalMatches} Played (${escapeHtml(summaryInfo.progressPct)})</span>` : ""}
           </div>
-          <button type="button" class="analyze-inline-btn" data-runin-refresh="1" style="background:rgba(255,255,255,0.12);color:#fff;border-color:rgba(255,255,255,0.22);">↻ Sync Live Tables</button>
+          <span class="sure-pill-tag font-mono text-xs" style="background:rgba(16,185,129,0.16);color:#7CE8C4;border:1px solid rgba(16,185,129,0.35);font-weight:800;">🟢 AUTO-SYNCED (10 LEAGUES)</span>
         </div>
 
         <h1 class="mt-2">${escapeHtml(isFootball && leagueMeta.country ? `${leagueMeta.country} - ${leagueMeta.name}` : `${spMeta.icon} ${leagueMeta.name}`)}: Run-in Analysis</h1>
@@ -5494,7 +5466,7 @@
               <button type="button" class="btn-subtle text-xs" data-2h-today-sort="1" style="font-weight:700;">
                 ${activeTodaySort === "TIME" ? "🕒 Sort: Kickoff Time" : "⭐ Sort: Best Tip Score"}
               </button>
-              <input id="sh2TodaySearch" type="search" value="${escapeHtml(state.active2hSearch || "")}" placeholder="Filter team, league or FB ID..." class="px-2.5 py-1.5 rounded text-xs" style="border:1px solid var(--line-soft);background:var(--bg);color:var(--text);min-width:210px;" />
+              <span class="badge-pill" style="background:rgba(16,185,129,0.12);color:#047857;border:1px solid rgba(16,185,129,0.3);font-weight:800;">⚡ Auto-Filtered</span>
             </div>
           </div>
           <div class="text-xs text-muted mt-2">Showing <strong class="text-text">${todayFiltered.length}</strong> of <strong class="text-text">${todayBase.length}</strong> today's football fixtures — every match pairs a <strong>1st Half Draw (HT X)</strong> tip and a <strong>2nd Half Highest Scoring (2H &gt; 1H)</strong> tip for instant staking access.</div>
@@ -6008,6 +5980,62 @@
     `;
   }
 
+  function renderHomeAutoWinningLocksCard() {
+    const activePool = getUnifiedSystemActiveGames();
+    if (!RT?.computeOptaIntelTipForMatch || activePool.length === 0) return "";
+
+    const evaluated = activePool
+      .map((m) => ({ m, tip: RT.computeOptaIntelTipForMatch(m, footyMetricsData) }))
+      .filter((x) => Boolean(x.tip));
+
+    const qualified = evaluated
+      .filter((x) => !x.tip.isShieldedSkip)
+      .sort((a, b) =>
+        (b.tip.isDailyWinningLock ? 1 : 0) - (a.tip.isDailyWinningLock ? 1 : 0) ||
+        (b.tip.votesForPick - a.tip.votesForPick) ||
+        (b.tip.evPct - a.tip.evPct)
+      );
+    const blockedCount = evaluated.length - qualified.length;
+
+    return `
+      <section class="panel-section" id="homeAutoWinningLocksCard" style="border:2px solid rgba(16,185,129,0.50);background:linear-gradient(145deg, var(--card) 0%, rgba(16,185,129,0.06) 100%);margin-bottom:16px;">
+        <div class="panel-header" style="border-bottom:1px solid rgba(16,185,129,0.25);padding:12px 16px;">
+          <div class="flex items-center gap-2 flex-wrap">
+            <span class="sure-pill-tag" style="background:#059669;color:#fff;font-weight:800;">🔒 AUTONOMOUS DAILY WINNING LOCKS</span>
+            <span class="sure-pill-tag" style="background:rgba(16,185,129,0.14);color:#059669;font-weight:800;">${qualified.length} QUALIFIED PICKS</span>
+            ${blockedCount > 0 ? `<span class="sure-pill-tag" style="background:rgba(220,38,38,0.12);color:#dc2626;font-weight:700;">🛡️ ${blockedCount} Mistake/Trap Games Auto-Blocked</span>` : ""}
+          </div>
+          <span class="text-xs font-mono font-bold" style="color:#059669;">🟢 100% AUTO · ZERO MANUAL INPUT</span>
+        </div>
+        <div class="p-3">
+          ${qualified.length === 0
+            ? `<div class="text-xs text-muted p-2">🛡️ Mistake-Free Shield Active: Evaluating live 5-engine alignment across all 10 system leagues — zero risky coin-flips or negative-EV picks forced.</div>`
+            : `<div class="grid gap-2.5" style="grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));">
+                ${qualified.slice(0, 6).map(({ m, tip }) => {
+                  const hName = m.homeTeamName || TEAMS[m.home]?.name || "Home";
+                  const aName = m.awayTeamName || TEAMS[m.away]?.name || "Away";
+                  const lg = getLeagueInfo(m);
+                  const isLock = tip.isDailyWinningLock;
+                  return `
+                    <div class="panel p-3" data-match-id="${m.id}" style="border-left:4px solid ${isLock ? "#059669" : "#2563eb"};cursor:pointer;">
+                      <div class="flex items-center justify-between gap-1.5 flex-wrap">
+                        <span class="sure-pill-tag" style="background:${isLock ? "#059669" : "#2563eb"};color:#fff;font-weight:800;font-size:10.5px;">${escapeHtml(tip.autoGradeLabel)}</span>
+                        <span class="font-mono text-xs font-extrabold" style="color:#059669;">Auto-Stake: ${Number(tip.autoStakeUnits || 1).toFixed(1)}u (${tip.autoStakePct}%)</span>
+                      </div>
+                      <div class="font-bold text-sm mt-1.5 truncate">${escapeHtml(hName)} vs ${escapeHtml(aName)}</div>
+                      <div class="text-xs text-muted truncate">${escapeHtml(lg.name || m.leagueName || "")} · ${isMatchTrulyLive(m) ? `🔴 LIVE ${escapeHtml(m.liveClock || m.displayTime || "")}` : escapeHtml(m.displayTime || "Today")}</div>
+                      <div class="font-extrabold text-sm mt-1.5" style="color:var(--brand);">🎯 ${escapeHtml(tip.tipLabel)} @ ${Number(tip.bookieOdd || tip.odd).toFixed(2)}</div>
+                      <div class="text-xs font-mono text-text-secondary mt-1">${escapeHtml(tip.consensusStatus)} · Conf ${tip.confidencePct}% · +${tip.evPct}% EV · Fair ${Number(tip.fairOdd).toFixed(2)}</div>
+                    </div>
+                  `;
+                }).join("")}
+              </div>`
+          }
+        </div>
+      </section>
+    `;
+  }
+
   function renderHomeView() {
     const activeSportKey = (state.activeSport || "ALL").toLowerCase();
     const spDef = ALLOWED_SPORTS.find((s) => s.key.toLowerCase() === activeSportKey) || { key: "football", label: "Football", icon: "⚽" };
@@ -6022,6 +6050,7 @@
 
     return `
       ${renderWinningOnlyBanner()}
+      ${renderHomeAutoWinningLocksCard()}
       ${renderHomeTodayGamesSection()}
       ${renderHomeHandicapValueCard()}
       ${renderHomeBookmakerMismatchCard()}
@@ -6910,9 +6939,7 @@
             <span class="sure-pill-tag">LIVE APIS: FOOTBALL.COM + SPORTYBET.COM</span>
             <span class="sure-pill-tag">${sc ? `${allG.length} MATCHES (${activeSportKey.toUpperCase()}) · ${sc.verifiedTeamsCount} VERIFIED` : "SCANNING LIVE CATALOG..."}</span>
           </div>
-          <button type="button" class="analyze-inline-btn" data-rescan-bookmakers="1" style="background:#13A87E;color:#07100F;border-color:#7CE8C4;font-weight:700;">
-            ${isLoadingBookmakers ? "⟳ Scanning Bookmakers..." : "↻ Rescan SportyBet & Football.com Live"}
-          </button>
+          <span class="sure-pill-tag font-mono text-xs" style="background:rgba(16,185,129,0.16);color:#7CE8C4;border:1px solid rgba(16,185,129,0.35);font-weight:800;">${isLoadingBookmakers ? "⏳ AUTO-SCANNING LIVE..." : "🟢 AUTO-SCANNING EVERY 90s"}</span>
         </div>
         <h1 class="mt-2">${activeSportKey !== "all" ? `${spDef.icon} ${spDef.label} ` : ""}Bookmaker Trap &amp; Mistake Odds Scanner</h1>
         <p>Scrapes the entire catalog from <strong>https://www.football.com</strong> and <strong>https://www.sportybet.com</strong> to spot: <strong>(1) Strong Teams given Mistake Big Odds (while their opponent has Low Odds)</strong> to trick people into thinking they will lose when in reality they will win, and <strong>(2) Worst Teams given Mistake Low Odds (while their opponent has Big Odds)</strong> to trick people into thinking they will win when in reality they will lose.</p>
@@ -7561,9 +7588,8 @@
       <div class="panel p-4">
         <h1 class="font-headline text-2xl font-bold">Explore Real-Time Fixtures, Clubs &amp; Competitions</h1>
         <p class="text-sm text-text-secondary mt-1">Search ${liveMatches.length} active live/upcoming matches and all ${LEAGUES.length} global competitions.</p>
-        <div class="mt-3 flex items-center gap-2 border rounded-pill px-4 py-2 bg-ground">
-          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/></svg>
-          <input id="pageSearchInput" type="search" value="${escapeHtml(q)}" placeholder="Type a match, club, or competition..." class="w-full" style="background:transparent;border:none;outline:none;font-size:14px;">
+        <div class="mt-3 flex items-center gap-2 border rounded-pill px-4 py-2 bg-ground text-xs font-semibold text-emerald-700">
+          <span>⚡ Autonomous Directory Active — All ${liveMatches.length} active fixtures across the 10 system leagues auto-indexed in real time</span>
         </div>
       </div>
 
@@ -7843,9 +7869,7 @@
             <span class="sure-pill-tag" style="background:#059669;color:#fff;font-weight:800;">🟢 AUTOMATIC RESULTS LOGGER &amp; CLOSING-LINE SNAPSHOTTING ACTIVE</span>
             <span class="sure-pill-tag">DAY BY DAY · STARTING ${escapeHtml(startIso)}</span>
           </div>
-          <button type="button" class="analyze-inline-btn" data-history-refresh="1" style="background:#13A87E;color:#07100F;border-color:#7CE8C4;font-weight:700;">
-            ${isLoadingTipHistory ? "⟳ Syncing & Snapshotting..." : "↻ Sync Results & Snapshot Lines"}
-          </button>
+          <span class="sure-pill-tag font-mono text-xs" style="background:rgba(16,185,129,0.16);color:#7CE8C4;border:1px solid rgba(16,185,129,0.35);font-weight:800;">${isLoadingTipHistory ? "⏳ AUTO-GRADING & SNAPSHOTTING..." : "🟢 AUTO-LOGGING EVERY 2 MIN"}</span>
         </div>
         <h1 class="mt-2">📊 Win / Loss History</h1>
         <p>Automatic Results Logger &amp; Closing-Line Snapshotting across all <strong>10 allowed system leagues</strong> — recording opening odds, locking closing-line snapshots before kickoff, and grading every Final Time (FT) result day by day starting from <strong>Today (${escapeHtml(startIso)})</strong>.</p>
@@ -7903,7 +7927,6 @@
             <button type="button" class="filter-chip${outcomeFilter === "LOST" ? " is-active" : ""}" data-history-outcome="LOST">❌ Lost (${allItems.filter((x) => x.result === "LOST").length})</button>
             <button type="button" class="filter-chip${outcomeFilter === "PENDING" ? " is-active" : ""}" data-history-outcome="PENDING">⏳ Closing-Line Active (${allItems.filter((x) => x.result === "PENDING").length})</button>
           </div>
-          <input id="historySearchInput" type="search" value="${escapeHtml(state.historySearch || "")}" placeholder="Search team, league or tip..." class="px-3 py-1.5 text-xs rounded-md border" style="background:var(--ground);color:var(--text);min-width:200px;" />
         </div>
       </div>
 
@@ -8083,17 +8106,16 @@
             <span class="sure-pill-tag" style="background:#0284c7;color:#fff;">📅 STRICT DAY-BY-DAY · TODAY ONLY (${escapeHtml(todayIso)})</span>
             <span class="sure-pill-tag">${list.length} GAMES ACROSS ${leagueSet.size} LEAGUES</span>
           </div>
-          <button type="button" class="analyze-inline-btn" id="refreshMatchesBtn" style="background:#13A87E;color:#07100F;border-color:#7CE8C4;font-weight:700;">↻ Sync Today's Games</button>
+          <span class="sure-pill-tag font-mono text-xs" style="background:rgba(16,185,129,0.16);color:#7CE8C4;border:1px solid rgba(16,185,129,0.35);font-weight:800;">🟢 AUTO-SYNCING TODAY LIVE</span>
         </div>
         <h1 class="mt-2">Today's Games — Arranged by League</h1>
-        <p>Focused strictly on <strong>${escapeHtml(todayIso)}</strong> (Day-by-Day Mode). Tomorrow's fixtures do not appear here until today is finished and the new day begins at 00:00.</p>
+        <p>Focused strictly on <strong>${escapeHtml(todayIso)}</strong> (Autonomous Day-by-Day Mode). Tomorrow's fixtures roll over automatically at 00:00.</p>
 
         <div class="flex items-center justify-between gap-2 flex-wrap mt-3">
           <div class="intel-tabs" style="border-radius:var(--radius-md);background:rgba(255,255,255,0.08);border-color:rgba(255,255,255,0.14);">
             <button type="button" class="filter-chip${mode === "ALL" ? " is-active" : ""}" data-today-mode="ALL">📅 All Today (${upcomingTodayPool.length})</button>
             <button type="button" class="filter-chip${mode === "FT" ? " is-active" : ""}" data-today-mode="FT">✅ Played Full Today (${ftPool.length})</button>
           </div>
-          <input id="todayGamesSearchInput" type="search" value="${escapeHtml(state.todaySearch || "")}" placeholder="Search today's team or league..." class="px-3 py-1.5 text-xs rounded-md border" style="background:var(--ground);color:var(--text);min-width:210px;" />
         </div>
       </div>
 
@@ -8167,7 +8189,7 @@
             <button type="button" class="filter-chip${activeCat === "GOALS" ? " is-active" : ""}" data-opta-cat="GOALS">⚽ Goals &amp; BTTS (${counts.goals})</button>
             <button type="button" class="filter-chip${activeCat === "DEFENSE" ? " is-active" : ""}" data-opta-cat="DEFENSE">🛡️ Under / Defense (${counts.defense})</button>
           </div>
-          <input id="optaSearchInput" type="search" value="${escapeHtml(state.optaSearch || "")}" placeholder="Search team, league or Opta tip..." class="px-3 py-1.5 text-xs rounded-md border" style="background:var(--ground);color:var(--text);min-width:210px;" />
+          <span class="badge-pill" style="background:rgba(16,185,129,0.12);color:#047857;border:1px solid rgba(16,185,129,0.3);font-weight:800;">⚡ Auto-Ranked by Edge</span>
         </div>
       </div>
 
@@ -8452,7 +8474,7 @@
             <button type="button" data-archives-filter="win" class="${filter === "win" ? "active" : ""}">✅ Win (${stats.wins})</button>
             <button type="button" data-archives-filter="lose" class="${filter === "lose" ? "active" : ""}">❌ Lose (${stats.losses})</button>
           </div>
-          <input id="archivesSearch" type="search" value="${escapeHtml(state.archivesSearch || "")}" placeholder="Search team / league..." />
+          <span class="badge-pill" style="background:rgba(16,185,129,0.12);color:#047857;border:1px solid rgba(16,185,129,0.3);font-weight:800;">🟢 Auto-Settled Archive</span>
         </div>
         <div id="archivesList" class="mt-3" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:12px;">
           ${tips.length === 0
@@ -8602,7 +8624,11 @@
     const withTips = pool.map((m) => {
       const tip = m.optaTip || (typeof RT?.computeOptaIntelTipForMatch === "function" ? RT.computeOptaIntelTipForMatch(m, footyMetricsData) : null);
       return { m, tip };
-    }).sort((a, b) => Number(b.tip?.evPct ?? -999) - Number(a.tip?.evPct ?? -999));
+    }).sort((a, b) =>
+      (a.tip?.isShieldedSkip ? 1 : 0) - (b.tip?.isShieldedSkip ? 1 : 0) ||
+      (b.tip?.isDailyWinningLock ? 1 : 0) - (a.tip?.isDailyWinningLock ? 1 : 0) ||
+      Number(b.tip?.evPct ?? -999) - Number(a.tip?.evPct ?? -999)
+    );
 
     const tipsHtml = withTips.map(({ m, tip }) => {
       if (!tip) return "";
@@ -8613,9 +8639,15 @@
       const lg = getLeagueInfo(m);
       const isLive = isMatchTrulyLive(m);
       const highEv = Number(tip.evPct || 0) >= 5;
-      const isUnanimous = String(tip.consensusStatus || "").startsWith("UNANIMOUS");
+      const isLock = Boolean(tip.isDailyWinningLock);
+      const isSkipped = Boolean(tip.isShieldedSkip);
+      const borderColor = isLock ? "#059669" : isSkipped ? "#dc2626" : "#2563eb";
       return `
-        <div class="panel p-3 tip-card ${highEv ? "win-card" : ""}" data-match-id="${m.id}" style="border-left:4px solid ${isUnanimous ? "#10b981" : "#2563eb"};margin-bottom:10px;cursor:pointer;">
+        <div class="panel p-3 tip-card ${highEv && !isSkipped ? "win-card" : ""}" data-match-id="${m.id}" style="border-left:4px solid ${borderColor};margin-bottom:10px;cursor:pointer;${isSkipped ? "opacity:0.78;" : ""}">
+          <div class="flex items-center justify-between gap-2 flex-wrap mb-1.5">
+            <span class="sure-pill-tag" style="background:${borderColor};color:#fff;font-weight:800;font-size:11px;">${escapeHtml(tip.autoGradeLabel || (isLock ? "🔒 DAILY WINNING LOCK" : "✅ VERIFIED VALUE PICK"))}</span>
+            <span class="font-mono text-xs font-bold" style="color:${isSkipped ? "#dc2626" : "#059669"};">${isSkipped ? "Auto-Stake: 0.0u (Blocked)" : `Auto-Kelly Stake: ${Number(tip.autoStakeUnits || 1).toFixed(1)}u (${tip.autoStakePct || 2}%)`}</span>
+          </div>
           <div class="flex items-center justify-between gap-2 flex-wrap">
             <div class="flex items-center gap-2 min-w-0">
               ${crestImg(hLogo, hName, "#10B981", 20)}
@@ -8626,8 +8658,8 @@
             </div>
             <span class="text-xs text-muted">${escapeHtml(lg.name || m.leagueName || "Football")} • ${isLive ? `🔴 LIVE ${escapeHtml(m.liveClock || m.displayTime || "")}` : escapeHtml(m.kickoffTime || m.displayTime || "Today")}</span>
           </div>
-          <div style="font-size:15px;font-weight:700;margin-top:6px;color:var(--brand);">${escapeHtml(tip.fairOddsTip || `${tip.tipLabel} @ ${tip.bookieOdd || tip.odd}`)}</div>
-          <div class="text-xs mt-1">${escapeHtml(tip.consensusStatus || "")} • Conf ${tip.confidencePct || 0}% • EV ${tip.evPct >= 0 ? "+" : ""}${tip.evPct || 0}% • ${tip.votesForPick || 0}/5 Engines</div>
+          <div style="font-size:15px;font-weight:700;margin-top:6px;color:${isSkipped ? "var(--muted)" : "var(--brand)"};">${escapeHtml(tip.fairOddsTip || `${tip.tipLabel} @ ${tip.bookieOdd || tip.odd}`)}</div>
+          <div class="text-xs mt-1">${escapeHtml(tip.consensusStatus || "")} • Conf ${tip.confidencePct || 0}% • EV ${tip.evPct >= 0 ? "+" : ""}${tip.evPct || 0}% • ${tip.votesForPick || 0}/5 Engines${isSkipped && tip.shieldReason ? ` • <strong style="color:#dc2626;">${escapeHtml(tip.shieldReason)}</strong>` : ""}</div>
         </div>
       `;
     }).join("");
@@ -9441,22 +9473,22 @@
     const menu = document.getElementById("settingsMenu");
     if (!menu) return;
     menu.innerHTML = `
-      <div class="text-xs font-bold uppercase tracking-wide text-muted mb-2">Preferences</div>
+      <div class="text-xs font-bold uppercase tracking-wide text-muted mb-2">System Status (100% Automated)</div>
       <div class="settings-row">
         <span>Dark theme</span>
         <button type="button" class="toggle-switch${state.theme === "dark" ? " is-on" : ""}" id="toggleThemeBtn" aria-label="Toggle dark theme"></button>
       </div>
       <div class="settings-row">
-        <span>Live clock ticker</span>
-        <button type="button" class="toggle-switch${state.liveTicker ? " is-on" : ""}" id="toggleTickerBtn" aria-label="Toggle live ticker"></button>
+        <span>Autonomous Live Sync</span>
+        <span class="font-mono text-xs font-bold" style="color:#10b981;">ALWAYS ON</span>
       </div>
       <div class="settings-row">
-        <span>Odds format</span>
-        <select class="settings-select" id="oddsFormatSelect">
-          <option value="decimal"${state.oddsFormat === "decimal" ? " selected" : ""}>Decimal (2.15)</option>
-          <option value="fractional"${state.oddsFormat === "fractional" ? " selected" : ""}>Fractional (11/10)</option>
-          <option value="american"${state.oddsFormat === "american" ? " selected" : ""}>American (+115)</option>
-        </select>
+        <span>Odds Format</span>
+        <span class="font-mono text-xs font-bold text-muted">Auto Decimal</span>
+      </div>
+      <div class="settings-row">
+        <span>Bankroll Sizing</span>
+        <span class="font-mono text-xs font-bold" style="color:#10b981;">Auto-Kelly (25%)</span>
       </div>
     `;
   }
@@ -10982,7 +11014,11 @@
     }
   });
 
-  // Autonomous Mission Intervals: 10s HUD + Date Rollover | 30s Played-Time Reconciliation | 45s Live + OF | 90s Bookmakers
+  // Enforce 100% Autonomous Mode (zero manual toggles or manual refresh needed)
+  state.liveTicker = true;
+  state.oddsFormat = "decimal";
+
+  // Autonomous Mission Intervals: 10s HUD + Date Rollover | 30s Played-Time Reconciliation | 60s Live | 90s Bookmakers | 2m History | 3m Opta | 5m Standings
   setInterval(() => {
     const rolled = refreshDynamicDatesIfNeeded();
     if (!sseConnected && !missionStream) {
@@ -10994,9 +11030,9 @@
       finishedTodayMatches = [];
       syncRealtimeFeed(false);
       syncBookmakerMismatchFeed(true, false);
-      loadStatPropsIntelligence(true);
       loadFootyMetricsIntelligence(true);
       loadTipHistory(true);
+      RT?.fetchAllSystemStandings?.(true).catch(() => {});
       renderAll();
     }
   }, 10000);
@@ -11015,18 +11051,27 @@
   }, 30000);
 
   setInterval(() => {
-    if (!state.liveTicker) return;
-    // When SSE is streaming live updates, skip polling unless disconnected or stale > 90s
     if (sseConnected && (Date.now() - missionLastPullMs) < 90000) return;
     missionLastPullMs = Date.now();
     syncRealtimeFeed(false);
   }, 60000);
 
   setInterval(() => {
-    if (!state.liveTicker) return;
     if (sseConnected && (Date.now() - missionLastPullMs) < 120000) return;
     syncBookmakerMismatchFeed(false, false);
-  }, 120000);
+  }, 90000);
+
+  setInterval(() => {
+    loadTipHistory(false);
+  }, 2 * 60 * 1000);
+
+  setInterval(() => {
+    loadFootyMetricsIntelligence(false);
+  }, 3 * 60 * 1000);
+
+  setInterval(() => {
+    RT?.fetchAllSystemStandings?.(false).catch(() => {});
+  }, 5 * 60 * 1000);
 
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "visible") {

@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-02T11:59:12.404Z",
+  "updatedAt": "2026-12-02T17:04:37.510Z",
   "items": [
     {
       "id": "bm::2027-03-27::netherlands::portugal",
@@ -594,12 +594,12 @@
       "side": "HOME",
       "reason": "Today Mismatch: Boca Juniors is stronger (2.70 PPG vs 2.00 PPG) yet given BIG ODDS of 1.70!",
       "fbGameId": "35687",
-      "sbGameId": null,
+      "sbGameId": "35428",
       "recordedAt": "2026-12-02T11:36:33.982Z",
       "openOdds": 1.15,
-      "closingOdds": 1.15,
-      "closingLineAt": "2026-12-02T11:59:09.975Z",
-      "clvPct": 0,
+      "closingOdds": 1.16,
+      "closingLineAt": "2026-12-02T17:04:34.091Z",
+      "clvPct": -0.9,
       "result": "PENDING",
       "status": "SCHEDULED"
     },
@@ -620,12 +620,12 @@
       "side": "HOME",
       "reason": "Strong Home PPG (2.70 vs 2.00 PPG)",
       "fbGameId": "35687",
-      "sbGameId": null,
+      "sbGameId": "35428",
       "recordedAt": "2026-12-02T11:36:33.982Z",
       "openOdds": 1.15,
-      "closingOdds": 1.15,
-      "closingLineAt": "2026-12-02T11:59:09.975Z",
-      "clvPct": 0,
+      "closingOdds": 1.16,
+      "closingLineAt": "2026-12-02T17:04:34.091Z",
+      "clvPct": -0.9,
       "result": "PENDING",
       "status": "SCHEDULED"
     },
@@ -959,11 +959,17 @@
       "reason": "Opta 10g Win%: Foolad 50% vs Tractor Sazi 20% · O2.5 35%",
       "recordedAt": "2026-12-02T11:08:21.310Z",
       "openOdds": 1.48,
-      "closingOdds": 1.48,
-      "closingLineAt": "2026-12-02T11:59:09.975Z",
-      "clvPct": 0,
-      "result": "PENDING",
-      "status": "SCHEDULED"
+      "closingOdds": 1.5,
+      "closingLineAt": "2026-12-02T13:56:35.071Z",
+      "clvPct": -1.3,
+      "result": "WON",
+      "status": "FT",
+      "homeScore": 0,
+      "awayScore": 0,
+      "scoreSource": "footymetrics",
+      "profitUnits": 0.48,
+      "settledAt": "2026-12-02T13:56:35.071Z",
+      "flag": "https://cdn.footymetrics.com/flags/iran_IR.webp"
     },
     {
       "id": "opta-hcp::2026-12-02::foolad::tractor sazi",
@@ -983,11 +989,17 @@
       "reason": "Home Win5 60% · 10g Win 50% vs Away 20%",
       "recordedAt": "2026-12-02T11:08:21.310Z",
       "openOdds": 1.48,
-      "closingOdds": 1.48,
-      "closingLineAt": "2026-12-02T11:59:09.975Z",
-      "clvPct": 0,
-      "result": "PENDING",
-      "status": "SCHEDULED"
+      "closingOdds": 1.5,
+      "closingLineAt": "2026-12-02T13:56:35.071Z",
+      "clvPct": -1.3,
+      "result": "WON",
+      "status": "FT",
+      "homeScore": 0,
+      "awayScore": 0,
+      "scoreSource": "footymetrics",
+      "profitUnits": 0.48,
+      "settledAt": "2026-12-02T13:56:35.071Z",
+      "flag": "https://cdn.footymetrics.com/flags/iran_IR.webp"
     },
     {
       "id": "bm::2026-12-02::foolad::tractor sazi",
@@ -1010,10 +1022,16 @@
       "recordedAt": "2026-12-02T11:38:02.434Z",
       "openOdds": 1.4,
       "closingOdds": 1.4,
-      "closingLineAt": "2026-12-02T11:59:09.975Z",
+      "closingLineAt": "2026-12-02T13:56:35.071Z",
       "clvPct": 0,
-      "result": "PENDING",
-      "status": "SCHEDULED"
+      "result": "WON",
+      "status": "FT",
+      "homeScore": 0,
+      "awayScore": 0,
+      "scoreSource": "footymetrics",
+      "profitUnits": 0.4,
+      "settledAt": "2026-12-02T13:56:35.071Z",
+      "flag": "https://cdn.footymetrics.com/flags/iran_IR.webp"
     },
     {
       "id": "opta-form::2026-12-02::seoul::melbourne victory",
@@ -1042,7 +1060,8 @@
       "openOdds": 1.3,
       "closingOdds": 1.3,
       "closingLineAt": "2026-12-02T11:54:28.651Z",
-      "clvPct": 0
+      "clvPct": 0,
+      "flag": "https://cdn.footymetrics.com/continents/asia.webp"
     },
     {
       "id": "opta-sure-o15::2026-12-02::seoul::melbourne victory",
@@ -1071,7 +1090,8 @@
       "openOdds": 1.29,
       "closingOdds": 1.29,
       "closingLineAt": "2026-12-02T11:54:28.652Z",
-      "clvPct": 0
+      "clvPct": 0,
+      "flag": "https://cdn.footymetrics.com/continents/asia.webp"
     },
     {
       "id": "opta-form::2026-12-02::the cong viettel::persib",
@@ -1093,14 +1113,15 @@
       "status": "FT",
       "homeScore": 0,
       "awayScore": 1,
-      "scoreSource": "espn",
+      "scoreSource": "footymetrics",
       "result": "WON",
       "profitUnits": 0.27,
       "settledAt": "2026-12-02T11:54:28.652Z",
       "openOdds": 1.27,
       "closingOdds": 1.27,
       "closingLineAt": "2026-12-02T11:54:28.652Z",
-      "clvPct": 0
+      "clvPct": 0,
+      "flag": "https://cdn.footymetrics.com/continents/asia.webp"
     },
     {
       "id": "opta-hcp::2026-12-02::the cong viettel::persib",
@@ -1122,14 +1143,15 @@
       "status": "FT",
       "homeScore": 0,
       "awayScore": 1,
-      "scoreSource": "espn",
+      "scoreSource": "footymetrics",
       "result": "WON",
       "profitUnits": 0.27,
       "settledAt": "2026-12-02T11:54:28.652Z",
       "openOdds": 1.27,
       "closingOdds": 1.27,
       "closingLineAt": "2026-12-02T11:54:28.652Z",
-      "clvPct": 0
+      "clvPct": 0,
+      "flag": "https://cdn.footymetrics.com/continents/asia.webp"
     },
     {
       "id": "handicap::2026-12-02::the cong viettel::persib bandung",
@@ -1160,7 +1182,8 @@
       "openOdds": 1.27,
       "closingOdds": 1.27,
       "closingLineAt": "2026-12-02T11:54:28.652Z",
-      "clvPct": 0
+      "clvPct": 0,
+      "flag": "https://cdn.footymetrics.com/continents/asia.webp"
     },
     {
       "id": "bm::2026-12-02::the cong viettel::persib",
@@ -1184,14 +1207,15 @@
       "status": "FT",
       "homeScore": 0,
       "awayScore": 1,
-      "scoreSource": "espn",
+      "scoreSource": "footymetrics",
       "result": "WON",
       "profitUnits": 0.27,
       "settledAt": "2026-12-02T11:54:28.652Z",
       "openOdds": 1.27,
       "closingOdds": 1.27,
       "closingLineAt": "2026-12-02T11:54:28.652Z",
-      "clvPct": 0
+      "clvPct": 0,
+      "flag": "https://cdn.footymetrics.com/continents/asia.webp"
     },
     {
       "id": "handicap::2026-12-02::the cong viettel::persib",
@@ -1215,14 +1239,15 @@
       "status": "FT",
       "homeScore": 0,
       "awayScore": 1,
-      "scoreSource": "espn",
+      "scoreSource": "footymetrics",
       "result": "WON",
       "profitUnits": 0.27,
       "settledAt": "2026-12-02T11:54:28.652Z",
       "openOdds": 1.27,
       "closingOdds": 1.27,
       "closingLineAt": "2026-12-02T11:54:28.652Z",
-      "clvPct": 0
+      "clvPct": 0,
+      "flag": "https://cdn.footymetrics.com/continents/asia.webp"
     },
     {
       "id": "bm::2026-12-02::seoul::melbourne victory",
@@ -1253,7 +1278,8 @@
       "awayScore": 2,
       "scoreSource": "espn",
       "profitUnits": 0.3,
-      "settledAt": "2026-12-02T11:58:54.099Z"
+      "settledAt": "2026-12-02T11:58:54.099Z",
+      "flag": "https://cdn.footymetrics.com/continents/asia.webp"
     },
     {
       "id": "sure-o15::2026-12-02::seoul::melbourne victory",
@@ -1284,7 +1310,38 @@
       "awayScore": 2,
       "scoreSource": "espn",
       "profitUnits": 0.29,
-      "settledAt": "2026-12-02T11:58:54.099Z"
+      "settledAt": "2026-12-02T11:58:54.099Z",
+      "flag": "https://cdn.footymetrics.com/continents/asia.webp"
+    },
+    {
+      "id": "opta-goals::2026-12-02::seoul::melbourne victory",
+      "category": "GOALS_OU",
+      "categoryLabel": "Goals Over / Under",
+      "home": "Seoul",
+      "away": "Melbourne Victory",
+      "homeLogo": "https://cdn.footymetrics.com/teams/672.webp",
+      "awayLogo": "https://cdn.footymetrics.com/teams/958.webp",
+      "league": "AFC Champions League Two",
+      "country": "Asia",
+      "isoDate": "2026-12-02",
+      "timestamp": 1796205600000,
+      "market": "BTTS (GG) Yes",
+      "odds": 1.74,
+      "side": null,
+      "reason": "Opta 10g Avg O2.5 60% · BTTS 65%",
+      "recordedAt": "2026-12-02T12:33:38.866Z",
+      "openOdds": 1.74,
+      "closingOdds": 1.74,
+      "closingLineAt": "2026-12-02T12:33:38.416Z",
+      "clvPct": 0,
+      "result": "WON",
+      "status": "FT",
+      "homeScore": 2,
+      "awayScore": 2,
+      "scoreSource": "espn",
+      "profitUnits": 0.74,
+      "settledAt": "2026-12-02T12:33:38.416Z",
+      "flag": "https://cdn.footymetrics.com/continents/asia.webp"
     },
     {
       "id": "sure-o15::2026-12-01::coventry city::ipswich town",
@@ -17522,36 +17579,6 @@
       "openOdds": 1.06,
       "closingOdds": 1.06,
       "closingLineAt": "2026-11-28T14:59:00.137Z",
-      "clvPct": 0
-    },
-    {
-      "id": "opta-sure::2026-11-28::sepahan::nassaji mazandaran",
-      "category": "SURE_ODDS",
-      "categoryLabel": "Sure Odds & Match Result",
-      "home": "Sepahan",
-      "away": "Nassaji Mazandaran",
-      "homeLogo": "https://cdn.footymetrics.com/teams/3996.webp",
-      "awayLogo": "https://cdn.footymetrics.com/teams/17356.webp",
-      "league": "Persian Gulf Pro League",
-      "country": "Iran",
-      "isoDate": "2026-11-28",
-      "timestamp": 1795874400000,
-      "market": "Home Win (1)",
-      "odds": 1.36,
-      "side": "HOME",
-      "reason": "Banker Home Win: 70% 10g Win Rate vs Away 20%",
-      "recordedAt": "2026-11-28T00:35:27.745Z",
-      "status": "FT",
-      "homeScore": 5,
-      "awayScore": 1,
-      "scoreSource": "footymetrics",
-      "result": "WON",
-      "profitUnits": 0.36,
-      "settledAt": "2026-11-28T14:59:00.138Z",
-      "flag": "https://cdn.footymetrics.com/flags/iran_IR.webp",
-      "openOdds": 1.36,
-      "closingOdds": 1.36,
-      "closingLineAt": "2026-11-28T14:59:00.138Z",
       "clvPct": 0
     }
   ]

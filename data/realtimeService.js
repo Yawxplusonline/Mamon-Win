@@ -8261,6 +8261,51 @@ window.MAMON_REALTIME = (() => {
     const evPct = Math.round(((modelProb * bookieOdd) - 1) * 1000) / 10;
     const isValuePick = evPct >= 0;
     confidencePct = Math.round(modelProb * 100);
+
+    // Autonomous Mistake-Free Shield & Fractional Kelly Bankroll Sizing (Zero Manual Input)
+    const backedHome = shortLabel.startsWith("1X @") || shortLabel.startsWith("1 @");
+    const backedAway = shortLabel.startsWith("X2 @") || shortLabel.startsWith("2 @");
+    const targetRuninDrop = (backedHome && hRuninVerdict === "DROP_RED") || (backedAway && aRuninVerdict === "DROP_RED");
+    const isUnanimous = consensusStatus.startsWith("UNANIMOUS");
+    const isLongshotTrap = (backedHome || backedAway) && bookieOdd > 1.72;
+    const isSplitCoinFlip = !shortLabel.startsWith("O1.5 @") && votesForPick <= 2 && votesAgainstPick >= 2;
+
+    let autoGrade = "SHIELDED_SKIP";
+    let autoGradeLabel = "🛡️ MISTAKE SHIELD · SKIP";
+    let shieldReason = "";
+
+    if (targetRuninDrop) {
+      shieldReason = "Blocked: Target team carries Run-In DROP_RED regression risk";
+    } else if (evPct < 0) {
+      shieldReason = `Blocked: Negative Expected Value (${evPct}% EV)`;
+    } else if (isLongshotTrap) {
+      shieldReason = `Blocked: Inflated trap odd (${bookieOdd.toFixed(2)} > 1.72 cap)`;
+    } else if (isSplitCoinFlip) {
+      shieldReason = `Blocked: Split engine conflict (${homeVotes}/5 vs ${awayVotes}/5)`;
+    } else if (confidencePct < 68) {
+      shieldReason = `Blocked: Below 68% minimum probability floor (${confidencePct}%)`;
+    } else if (isUnanimous && evPct >= 2.0 && confidencePct >= 74 && bookieOdd <= 1.68) {
+      autoGrade = "DAILY_LOCK";
+      autoGradeLabel = "🔒 DAILY WINNING LOCK";
+    } else {
+      autoGrade = "VERIFIED_WIN";
+      autoGradeLabel = "✅ VERIFIED VALUE PICK";
+    }
+
+    const isDailyWinningLock = autoGrade === "DAILY_LOCK";
+    const isShieldedSkip = autoGrade === "SHIELDED_SKIP";
+
+    // Quarter-Kelly Auto-Stake (0.0u if Shielded Skip; 1.0u - 3.0u for verified +EV picks)
+    const decNet = Math.max(0.05, bookieOdd - 1);
+    const rawKelly = ((modelProb * decNet) - (1 - modelProb)) / decNet;
+    const autoStakePct = isShieldedSkip ? 0 : Math.round(clamp(rawKelly * 0.25 * 100, 1.0, 5.0) * 10) / 10;
+    const autoStakeUnits = isShieldedSkip
+      ? 0
+      : isDailyWinningLock
+        ? Math.round(clamp(autoStakePct * 0.65, 2.0, 3.0) * 10) / 10
+        : Math.round(clamp(autoStakePct * 0.45, 1.0, 1.5) * 10) / 10;
+    const expectedProfitUnits = Math.round((autoStakeUnits * (evPct / 100)) * 100) / 100;
+
     const fairOddsText = `Fair ${fairOdd.toFixed(2)} vs Bookie ${bookieOdd.toFixed(2)} (${evPct >= 0 ? "+" : ""}${evPct}% EV)`;
     const fairOddsTip = `${tipLabel} @ ${bookieOdd.toFixed(2)} (Fair ${fairOdd.toFixed(2)} · ${evPct >= 0 ? "+" : ""}${evPct}% EV · ${votesForPick}/5 Engines)`;
 
@@ -8273,6 +8318,14 @@ window.MAMON_REALTIME = (() => {
       bookieOdd,
       evPct,
       isValuePick,
+      autoGrade,
+      autoGradeLabel,
+      isDailyWinningLock,
+      isShieldedSkip,
+      shieldReason,
+      autoStakePct,
+      autoStakeUnits,
+      expectedProfitUnits,
       modelProb: Math.round(modelProb * 1000) / 1000,
       votesForPick,
       homeVotes,

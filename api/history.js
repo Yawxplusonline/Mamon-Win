@@ -6,7 +6,6 @@ const path = require("node:path");
 const handleBookmakersProxy = require("./bookmakers");
 const handleOnefootballProxy = require("./onefootball");
 const handleFootyMetricsProxy = require("./footymetrics");
-const handleStatPropsProxy = require("./statprops");
 const { matchWinningLeague } = require("../data/winningLeagues");
 
 const HISTORY_START_ISO = "2026-12-02"; // Start Day-by-Day Win / Loss History from Today onward
@@ -431,11 +430,11 @@ function findMatchingFtScore(item, ftMap) {
   return null;
 }
 
-function collectPendingTipsFromActiveFeeds(bmData, fmData, statPropsData) {
+function collectPendingTipsFromActiveFeeds(bmData, fmData) {
   const candidates = [];
   const nowIso = new Date().toISOString();
 
-  // 1. Bookmaker Mismatch & Trap Shield (Today + Pre-match)
+  // 1. Bookmaker Mismatch & Trap Shield (Mistake-Free Shield: strict 1X / X2 <= 1.72, O1.5 Denmark-only)
   const bmPools = [
     ...(bmData?.todayMismatchGames || []),
     ...(bmData?.strongHomeMismatch || []),
@@ -445,10 +444,16 @@ function collectPendingTipsFromActiveFeeds(bmData, fmData, statPropsData) {
   ];
   for (const g of bmPools) {
     if (!g.homeTeamName || !g.awayTeamName || !g.mismatchMarket || g.isLive) continue;
+    const isDen2 = isDenmarkFirstDivLeague(g.league || "", g.country || "");
+    const cleanMarket = g.mismatchMarket.replace(/\s*@\s*\d+\.\d+/, "").trim();
+    const mLow = cleanMarket.toLowerCase();
+    const isO15 = mLow.includes("over 1.5") || mLow.includes("o1.5");
+    if (isO15 && !isDen2) continue;
+    if (!isCoreFocusMarket(cleanMarket)) continue;
     const oddMatch = String(g.mismatchMarket).match(/@\s*(\d+\.\d+)/);
-    const marketOdd = oddMatch ? parseFloat(oddMatch[1]) : Number(g.mismatchBigOdd || 1.5);
-    // Block late-live inflated odds (e.g. 50.00) and already-decided 1.01 odds
-    if (!Number.isFinite(marketOdd) || marketOdd > 5.0 || marketOdd <= 1.03 || Number(g.mismatchBigOdd || 0) > 5.0) continue;
+    const marketOdd = oddMatch ? parseFloat(oddMatch[1]) : Number(g.mismatchBigOdd || 1.35);
+    // Mistake-Free Shield: block longshot traps (> 1.72) and dead odds (<= 1.08)
+    if (!Number.isFinite(marketOdd) || marketOdd > 1.72 || marketOdd <= 1.08) continue;
     candidates.push({
       id: `bm::${makeMatchKey(g.homeTeamName, g.awayTeamName, g.isoDate)}`,
       category: "BOOKIE_MISMATCH",
@@ -461,7 +466,7 @@ function collectPendingTipsFromActiveFeeds(bmData, fmData, statPropsData) {
       country: g.country || "",
       isoDate: g.isoDate || nowIso.slice(0, 10),
       timestamp: Number(g.estimateStartTime) || Date.now(),
-      market: g.mismatchMarket.replace(/\s*@\s*\d+\.\d+/, "").trim(),
+      market: cleanMarket,
       odds: marketOdd,
       side: g.side || null,
       reason: g.headlineReason || g.trickSummary || "Bookmaker odds mismatch vs team PPG & form",
@@ -471,32 +476,7 @@ function collectPendingTipsFromActiveFeeds(bmData, fmData, statPropsData) {
     });
   }
 
-  // 2. Goals Over/Under Stat Markets (scored strictly from FT goals)
-  for (const g of statPropsData?.categories?.GOALS || []) {
-    if (!g.homeTeam || !g.awayTeam || !g.marketLine) continue;
-    candidates.push({
-      id: `goals::${makeMatchKey(g.homeTeam, g.awayTeam, g.isoDate)}`,
-      category: "GOALS_OU",
-      categoryLabel: "Goals Over / Under",
-      home: g.homeTeam,
-      away: g.awayTeam,
-      homeLogo: g.homeLogo || "",
-      awayLogo: g.awayLogo || "",
-      league: g.league || "Football",
-      country: g.country || "",
-      isoDate: g.isoDate || nowIso.slice(0, 10),
-      timestamp: Number(g.timestamp) || Date.now(),
-      market: g.marketLine,
-      odds: Number(g.bookmakerOdds || 1.75),
-      side: null,
-      reason: `Poisson Exp ${Number(g.expectedAvg || 0).toFixed(2)} goals (${g.trueProbabilityPct || ""} prob, ${g.expectedValuePct || ""} EV)`,
-      fbGameId: g.footballComGameId || null,
-      sbGameId: g.sportybetGameId || null,
-      recordedAt: nowIso
-    });
-  }
-
-  // 3. FootyMetrics Opta Signals (Form Edge & Opta Goals/BTTS)
+  // 2. FootyMetrics Opta Signals (Mistake-Free Shield: 1X / X2 <= 1.72, Over 1.5 strictly Denmark First Division)
   for (const f of fmData?.fixtures || []) {
     const h = f.home || {};
     const a = f.away || {};
@@ -506,23 +486,27 @@ function collectPendingTipsFromActiveFeeds(bmData, fmData, statPropsData) {
     const ts = f.timestamp ? new Date(f.timestamp).getTime() : Date.now();
 
     const avgO25 = (Number(h.over2510 ?? 50) + Number(a.over2510 ?? 50)) / 2;
-    const avgBtts = (Number(h.btts10 ?? 50) + Number(a.btts10 ?? 50)) / 2;
     const winGap = Math.abs(hWin10 - aWin10);
     let pickLabel = hWin10 >= aWin10 ? "1X Double Chance (Home or Draw)" : "X2 Double Chance (Away or Draw)";
     let odd = Number(hWin10 >= aWin10 ? (f.odds?.odd1x || f.odds?.odd1 || 1.32) : (f.odds?.oddX2 || f.odds?.odd2 || 1.32));
     let pickSide = hWin10 >= aWin10 ? "HOME" : "AWAY";
     const isDen2 = isDenmarkFirstDivLeague(f.league?.name || "", f.league?.country || "");
     // Longshot Trap Shield + Weak-Gap Switch (Over 1.5 Goals strictly restricted to Denmark First Division)
-    if (odd >= 1.75 || (winGap < 20 && avgO25 >= 58)) {
+    if (odd > 1.72 || odd <= 1.08 || (winGap < 20 && avgO25 >= 58)) {
       if (isDen2 && avgO25 >= 54) {
-        pickLabel = "Over 1.5 Goals (5-Engine Safe Consensus)";
-        odd = Number(f.odds?.oddOver15 || 1.26);
-        pickSide = null;
+        const o15Odd = Number(f.odds?.oddOver15 || 1.26);
+        if (o15Odd >= 1.10 && o15Odd <= 1.58) {
+          pickLabel = "Over 1.5 Goals (5-Engine Safe Consensus)";
+          odd = o15Odd;
+          pickSide = null;
+        } else {
+          continue;
+        }
       } else {
-        continue; // Skip forcing longshot/coin-flip trap picks
+        continue; // Shielded skip: never log longshot or coin-flip trap picks
       }
     } else if (winGap < 20) {
-      continue; // Skip forcing weak 10%-gap coin-flip Double Chance picks
+      continue; // Shielded skip: weak form gap coin-flip
     }
     candidates.push({
       id: `opta-form::${makeMatchKey(h.name, a.name, isoDate)}`,
@@ -542,32 +526,11 @@ function collectPendingTipsFromActiveFeeds(bmData, fmData, statPropsData) {
       reason: `Opta 10g Win%: ${h.name} ${hWin10}% vs ${a.name} ${aWin10}% · O2.5 ${Math.round(avgO25)}%`,
       recordedAt: nowIso
     });
-    if (avgO25 >= 65 || avgBtts >= 65) {
-      const useBtts = avgBtts >= avgO25 && f.odds?.oddBtts;
-      candidates.push({
-        id: `opta-goals::${makeMatchKey(h.name, a.name, isoDate)}`,
-        category: "GOALS_OU",
-        categoryLabel: "Goals Over / Under",
-        home: h.name,
-        away: a.name,
-        homeLogo: h.logo || "",
-        awayLogo: a.logo || "",
-        league: f.league?.name || "Football",
-        country: f.league?.country || "",
-        isoDate,
-        timestamp: ts,
-        market: useBtts ? "BTTS (GG) Yes" : "Over 2.5 Goals",
-        odds: Number(useBtts ? f.odds?.oddBtts : (f.odds?.oddOver25 || 1.75)),
-        side: null,
-        reason: `Opta 10g Avg O2.5 ${Math.round(avgO25)}% · BTTS ${Math.round(avgBtts)}%`,
-        recordedAt: nowIso
-      });
-    }
 
-    // Handicap (+0.5 / 1X or X2) & Sure Odds (Over 1.5 Goals / Strong Fav Win) from Opta fixtures
+    // Handicap (+0.5 / 1X or X2) & Denmark-Only Over 1.5 Safe Picks from Opta fixtures
     const hHome5 = Number(h.homeWin5 ?? h.win5 ?? 0);
     const aAway5 = Number(a.awayWin5 ?? a.win5 ?? 0);
-    if (hWin10 >= 50 && hHome5 >= 60 && aWin10 <= 50 && f.odds?.odd1x >= 1.14) {
+    if (hWin10 >= 50 && hHome5 >= 60 && aWin10 <= 50 && f.odds?.odd1x >= 1.12 && f.odds?.odd1x <= 1.72) {
       candidates.push({
         id: `opta-hcp::${makeMatchKey(h.name, a.name, isoDate)}`,
         category: "HANDICAP",
@@ -586,7 +549,7 @@ function collectPendingTipsFromActiveFeeds(bmData, fmData, statPropsData) {
         reason: `Home Win5 ${hHome5}% · 10g Win ${hWin10}% vs Away ${aWin10}%`,
         recordedAt: nowIso
       });
-    } else if (aWin10 >= 50 && aAway5 >= 60 && hWin10 <= 50 && f.odds?.oddX2 >= 1.14) {
+    } else if (aWin10 >= 50 && aAway5 >= 60 && hWin10 <= 50 && f.odds?.oddX2 >= 1.12 && f.odds?.oddX2 <= 1.72) {
       candidates.push({
         id: `opta-hcp::${makeMatchKey(h.name, a.name, isoDate)}`,
         category: "HANDICAP",
@@ -607,26 +570,7 @@ function collectPendingTipsFromActiveFeeds(bmData, fmData, statPropsData) {
       });
     }
 
-    if (f.odds?.odd1 >= 1.25 && f.odds?.odd1 <= 1.75 && hWin10 >= 65 && aWin10 <= 40) {
-      candidates.push({
-        id: `opta-sure::${makeMatchKey(h.name, a.name, isoDate)}`,
-        category: "SURE_ODDS",
-        categoryLabel: "Sure Odds & Match Result",
-        home: h.name,
-        away: a.name,
-        homeLogo: h.logo || "",
-        awayLogo: a.logo || "",
-        league: f.league?.name || "Football",
-        country: f.league?.country || "",
-        isoDate,
-        timestamp: ts,
-        market: "Home Win (1)",
-        odds: Number(f.odds.odd1),
-        side: "HOME",
-        reason: `Banker Home Win: ${hWin10}% 10g Win Rate vs Away ${aWin10}%`,
-        recordedAt: nowIso
-      });
-    } else if (isDenmarkFirstDivLeague(f.league?.name || "", f.league?.country || "") && f.odds?.oddOver15 >= 1.15 && f.odds?.oddOver15 <= 1.48 && avgO25 >= 55) {
+    if (isDen2 && f.odds?.oddOver15 >= 1.12 && f.odds?.oddOver15 <= 1.55 && avgO25 >= 55) {
       candidates.push({
         id: `opta-sure-o15::${makeMatchKey(h.name, a.name, isoDate)}`,
         category: "SURE_ODDS",
@@ -642,31 +586,28 @@ function collectPendingTipsFromActiveFeeds(bmData, fmData, statPropsData) {
         market: "Over 1.5 Goals",
         odds: Number(f.odds.oddOver15),
         side: null,
-        reason: `High Scoring Banker: 10g Avg O2.5 ${Math.round(avgO25)}%`,
+        reason: `Denmark 1st Div High-Scoring Banker: 10g Avg O2.5 ${Math.round(avgO25)}%`,
         recordedAt: nowIso
       });
     }
   }
 
-  // 4. Verified Bookmaker Handicap / Sure Value Picks (Evaluated pre-match & FT completedToday)
+  // 3. Verified Bookmaker Handicap (+0.5 / 1X / X2) & Denmark-Only Over 1.5 (Mistake-Free Shield)
   const bmEvaluated = [...(bmData?.allGames || []), ...(bmData?.completedToday || [])];
   for (const g of bmEvaluated) {
     if (!g.homeTeamName || !g.awayTeamName || !g.homeStats || !g.awayStats) continue;
     const hs = g.homeStats;
     const as = g.awayStats;
-    const odd1 = Number(g.bestOdds?.home || 0);
-    const odd2 = Number(g.bestOdds?.away || 0);
     const dc1X = Number(g.bestOdds?.dc1X || 0);
     const dcX2 = Number(g.bestOdds?.dcX2 || 0);
     const o15 = Number(g.bestOdds?.over15 || 0);
 
-    // Sure Odds / Strong PPG Handicap pick
-    if (hs.ppg >= 1.75 && hs.ppg >= as.ppg + 0.45 && odd1 >= 1.25 && odd1 <= 2.30) {
-      const use1X = odd1 >= 1.65 && dc1X >= 1.15;
+    // Strictly 1X / X2 Double Chance Handicap with strong PPG dominance (>= +0.45 PPG gap, odds <= 1.72)
+    if (hs.ppg >= 1.75 && hs.ppg >= as.ppg + 0.45 && dc1X >= 1.12 && dc1X <= 1.72) {
       candidates.push({
         id: `handicap::${makeMatchKey(g.homeTeamName, g.awayTeamName, g.isoDate)}`,
-        category: use1X ? "HANDICAP" : "SURE_ODDS",
-        categoryLabel: use1X ? "Winning Handicap & +EV" : "Sure Odds & Match Result",
+        category: "HANDICAP",
+        categoryLabel: "Winning Handicap & +EV",
         home: g.homeTeamName,
         away: g.awayTeamName,
         homeLogo: g.homeLogo || "",
@@ -675,20 +616,19 @@ function collectPendingTipsFromActiveFeeds(bmData, fmData, statPropsData) {
         country: g.country || "",
         isoDate: g.isoDate || nowIso.slice(0, 10),
         timestamp: Number(g.estimateStartTime) || Date.now(),
-        market: use1X ? "Home +0.5 Handicap (1X)" : "Home Win (1)",
-        odds: use1X ? dc1X : odd1,
+        market: "Home +0.5 Handicap (1X)",
+        odds: dc1X,
         side: "HOME",
         reason: `Strong Home PPG (${hs.ppg.toFixed(2)} vs ${as.ppg.toFixed(2)} PPG)`,
         fbGameId: g.footballCom?.gameId || g.footballComGameId || null,
         sbGameId: g.sportybet?.gameId || g.sportybetGameId || null,
         recordedAt: nowIso
       });
-    } else if (as.ppg >= 1.75 && as.ppg >= hs.ppg + 0.45 && odd2 >= 1.25 && odd2 <= 2.30) {
-      const useX2 = odd2 >= 1.65 && dcX2 >= 1.15;
+    } else if (as.ppg >= 1.75 && as.ppg >= hs.ppg + 0.45 && dcX2 >= 1.12 && dcX2 <= 1.72) {
       candidates.push({
         id: `handicap::${makeMatchKey(g.homeTeamName, g.awayTeamName, g.isoDate)}`,
-        category: useX2 ? "HANDICAP" : "SURE_ODDS",
-        categoryLabel: useX2 ? "Winning Handicap & +EV" : "Sure Odds & Match Result",
+        category: "HANDICAP",
+        categoryLabel: "Winning Handicap & +EV",
         home: g.homeTeamName,
         away: g.awayTeamName,
         homeLogo: g.homeLogo || "",
@@ -697,15 +637,15 @@ function collectPendingTipsFromActiveFeeds(bmData, fmData, statPropsData) {
         country: g.country || "",
         isoDate: g.isoDate || nowIso.slice(0, 10),
         timestamp: Number(g.estimateStartTime) || Date.now(),
-        market: useX2 ? "Away +0.5 Handicap (X2)" : "Away Win (2)",
-        odds: useX2 ? dcX2 : odd2,
+        market: "Away +0.5 Handicap (X2)",
+        odds: dcX2,
         side: "AWAY",
         reason: `Strong Away PPG (${as.ppg.toFixed(2)} vs ${hs.ppg.toFixed(2)} PPG)`,
         fbGameId: g.footballCom?.gameId || g.footballComGameId || null,
         sbGameId: g.sportybet?.gameId || g.sportybetGameId || null,
         recordedAt: nowIso
       });
-    } else if (isDenmarkFirstDivLeague(g.league || "", g.country || "") && o15 >= 1.18 && o15 <= 1.55 && (Number(hs.gfAvg || 0) + Number(as.gfAvg || 0)) >= 2.8) {
+    } else if (isDenmarkFirstDivLeague(g.league || "", g.country || "") && o15 >= 1.12 && o15 <= 1.55 && (Number(hs.gfAvg || 0) + Number(as.gfAvg || 0)) >= 2.8) {
       candidates.push({
         id: `sure-o15::${makeMatchKey(g.homeTeamName, g.awayTeamName, g.isoDate)}`,
         category: "SURE_ODDS",
@@ -721,7 +661,7 @@ function collectPendingTipsFromActiveFeeds(bmData, fmData, statPropsData) {
         market: "Over 1.5 Goals",
         odds: o15,
         side: null,
-        reason: `Combined attacking avg ${(Number(hs.gfAvg || 0) + Number(as.gfAvg || 0)).toFixed(2)} GF/g`,
+        reason: `Denmark 1st Div combined attacking avg ${(Number(hs.gfAvg || 0) + Number(as.gfAvg || 0)).toFixed(2)} GF/g`,
         fbGameId: g.footballCom?.gameId || g.footballComGameId || null,
         sbGameId: g.sportybet?.gameId || g.sportybetGameId || null,
         recordedAt: nowIso
@@ -746,18 +686,16 @@ async function buildTipHistory(forceRefresh = false) {
     const todayIso = nowIso.slice(0, 10);
     const windowDates = getDateRangeFromSunday(todayIso);
 
-    const [bmRes, ofRes, fmRes, spRes, espnFtList] = await Promise.allSettled([
+    const [bmRes, ofRes, fmRes, espnFtList] = await Promise.allSettled([
       handleBookmakersProxy.runFullBookmakerScan(false),
       handleOnefootballProxy.fetchOneFootballSchedule(false),
       handleFootyMetricsProxy.fetchFootyMetricsIntelligence(false),
-      handleStatPropsProxy.fetchStatPropsIntelligence(false),
       fetchEspnFinishedScores(windowDates)
     ]);
 
     const bmData = bmRes.status === "fulfilled" ? bmRes.value : null;
     const ofData = ofRes.status === "fulfilled" ? ofRes.value : null;
     const fmData = fmRes.status === "fulfilled" ? fmRes.value : null;
-    const statPropsData = spRes.status === "fulfilled" ? spRes.value : null;
     const espnFt = espnFtList.status === "fulfilled" ? espnFtList.value : [];
 
     const ftMap = buildScoreIndex(ofData, bmData, fmData, espnFt);
@@ -777,7 +715,7 @@ async function buildTipHistory(forceRefresh = false) {
       }
     }
 
-    const freshTips = collectPendingTipsFromActiveFeeds(bmData, fmData, statPropsData).filter((t) =>
+    const freshTips = collectPendingTipsFromActiveFeeds(bmData, fmData).filter((t) =>
       isAllowedSystemLeagueForHistory(t.league, t.country)
     );
     for (const tip of freshTips) {
@@ -860,8 +798,10 @@ async function buildTipHistory(forceRefresh = false) {
         if (!dKey || dKey < HISTORY_START_ISO || dKey > todayIso) return false;
         const mLow = String(x.market || "").toLowerCase();
         if (mLow.includes("shot") || mLow.includes("throw") || mLow.includes("btts") || /\bgg\b/.test(mLow)) return false;
+        if ((mLow.includes("over 1.5") || mLow.includes("o1.5")) && !isDenmarkFirstDivLeague(x.league, x.country)) return false;
+        if (!isCoreFocusMarket(x.market)) return false;
         const odd = Number(x.odds);
-        if (!Number.isFinite(odd) || odd <= 1.03 || odd > 5.0) return false;
+        if (!Number.isFinite(odd) || odd <= 1.05 || odd > 1.75) return false;
         return true;
       })
       .map((x) => {

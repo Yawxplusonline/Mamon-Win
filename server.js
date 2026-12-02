@@ -115,7 +115,20 @@ const missionState = {
       meta: {}
     },
     history: {
-      intervalMs: 5 * 60 * 1000,
+      intervalMs: 2 * 60 * 1000,
+      status: "WARMING",
+      inFlight: false,
+      lastOkAt: null,
+      lastOkMs: 0,
+      lastErrorAt: null,
+      lastError: null,
+      latencyMs: 0,
+      runCount: 0,
+      errorCount: 0,
+      meta: {}
+    },
+    standings: {
+      intervalMs: 10 * 60 * 1000,
       status: "WARMING",
       inFlight: false,
       lastOkAt: null,
@@ -222,6 +235,12 @@ async function runMissionJob(sourceKey, forceRefresh = true) {
       slot.meta = {
         totalPlayed: result?.summary?.totalPlayed || 0,
         winRatePct: result?.summary?.winRatePct || 0
+      };
+    } else if (sourceKey === "standings" && typeof handleStandingsProxy.fetchAllStandings === "function") {
+      result = await handleStandingsProxy.fetchAllStandings(forceRefresh);
+      slot.meta = {
+        loadedCount: result?.loadedCount || 0,
+        totalLeagues: result?.totalLeagues || 10
       };
     }
     slot.status = "ONLINE";
@@ -685,21 +704,21 @@ server.headersTimeout = 66000;
 
 server.listen(PORT, HOST, () => {
   console.log(`Abradakabra Money God (AMG) server running at http://${HOST}:${PORT}/`);
-  // Initial Mission Boot Ingestion (all real-time feeds start immediately)
+  // Initial Mission Boot Ingestion (100% Autonomous — all real-time feeds start immediately)
+  runMissionJob("standings", false);
   runMissionJob("onefootball", false);
   runMissionJob("bookmakers", false);
   runMissionJob("runin", false);
-  runMissionJob("statprops", false);
   runMissionJob("footymetrics", false);
-  setTimeout(() => { runMissionJob("history", false); }, 4000);
+  setTimeout(() => { runMissionJob("history", false); }, 3500);
 
-  // Autonomous Continuous Real-Time Acquisition Loops
+  // Autonomous Continuous Real-Time Acquisition Loops (Zero Manual Intervention)
   setInterval(() => { runMissionJob("onefootball", true); }, 60 * 1000);
   setInterval(() => { runMissionJob("bookmakers", true); }, 90 * 1000);
+  setInterval(() => { runMissionJob("history", true); }, 2 * 60 * 1000);
+  setInterval(() => { runMissionJob("footymetrics", true); }, 5 * 60 * 1000);
+  setInterval(() => { runMissionJob("standings", true); }, 10 * 60 * 1000);
   setInterval(() => { runMissionJob("runin", true); }, 10 * 60 * 1000);
-  setInterval(() => { runMissionJob("statprops", true); }, 15 * 60 * 1000);
-  setInterval(() => { runMissionJob("footymetrics", true); }, 10 * 60 * 1000);
-  setInterval(() => { runMissionJob("history", true); }, 5 * 60 * 1000);
 
   // Self-Healing Watchdog + SSE Keep-Alive Heartbeat (Guaranteed Permanent Live Stream)
   setInterval(() => {

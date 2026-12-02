@@ -44,27 +44,9 @@
           </nav>
 
           <div class="topbar-actions">
-            <!-- Search bar hidden from top menu per user request -->
-            <div class="search-wrap" style="display: none !important;">
-              <div class="search-box" role="search">
-                <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                  <circle cx="11" cy="11" r="6.5"></circle>
-                  <path d="m16 16 4 4"></path>
-                </svg>
-                <input id="desktopSearchInput" type="search" maxlength="60" placeholder="Search teams, matches, competitions..." aria-label="Search teams, matches, competitions" autocomplete="off">
-              </div>
-              <div id="searchDropdown" class="search-dropdown hidden" role="listbox" aria-label="Search results"></div>
-            </div>
-
-            <a class="search-mobile" href="/search" data-route="/search" aria-label="Search" style="display: none !important;">
-              <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                <circle cx="11" cy="11" r="6.5"></circle>
-                <path d="m16 16 4 4"></path>
-              </svg>
-            </a>
-
+            <span class="sure-pill-tag font-mono text-xs" style="background:rgba(16,185,129,0.16);color:#10b981;border:1px solid rgba(16,185,129,0.35);font-weight:800;">⚡ 100% AUTO ENGINE</span>
             <div class="relative">
-              <button class="settings-btn" id="settingsBtn" type="button" aria-label="Settings and more" aria-expanded="false" aria-haspopup="menu">
+              <button class="settings-btn" id="settingsBtn" type="button" aria-label="Theme preferences" aria-expanded="false" aria-haspopup="menu">
                 <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="currentColor">
                   <circle cx="12" cy="5.5" r="1.7"></circle>
                   <circle cx="12" cy="12" r="1.7"></circle>
@@ -85,10 +67,10 @@
           </div>
           <span class="subnav-sep" aria-hidden="true"></span>
           <div class="sports-pills-bar" id="subnavScroll"></div>
-          <button type="button" id="missionLiveHud" class="mission-live-hud" title="Autonomous Real-Time Engine Telemetry (Click for instant full-source sync)">
+          <div id="missionLiveHud" class="mission-live-hud" title="100% Autonomous Real-Time Engine — Auto-Syncing Continuously">
             <span class="mission-pulse-dot"></span>
-            <span class="mission-hud-label">LIVE ENGINE · SYNCING</span>
-          </button>
+            <span class="mission-hud-label">FULL AUTO ENGINE · LIVE</span>
+          </div>
         </div>
 
         <div class="subnav-mobile" id="subnavMobile"></div>
@@ -232,7 +214,7 @@
 
   <script src="/data/leagues.js?v=speed47"></script>
   <script src="/data/footballData.js?v=speed47"></script>
-  <script src="/data/realtimeService.js?v=speed81"></script>
-  <script src="/app.js?v=speed81"></script>
+  <script src="/data/realtimeService.js?v=speed82"></script>
+  <script src="/app.js?v=speed82"></script>
 </body>
 </html>

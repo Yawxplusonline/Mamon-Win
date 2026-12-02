@@ -1341,7 +1341,24 @@
     ];
 
     const countryMap = new Map();
+    // Strictly deduplicate by fuzzy team pair BEFORE bucketing by country/league
+    // so the same match can never appear twice under different country labels (e.g. Asia vs International Clubs)
+    const uniqueMatches = [];
     for (const m of deduplicateMatches(matchItems || [])) {
+      if (!m) continue;
+      const hName = m.homeTeamName || TEAMS[m.home]?.name || m.homeName || "";
+      const aName = m.awayTeamName || TEAMS[m.away]?.name || m.awayName || "";
+      if (hName && aName && uniqueMatches.some((ex) => {
+        const eh = ex.homeTeamName || TEAMS[ex.home]?.name || ex.homeName || "";
+        const ea = ex.awayTeamName || TEAMS[ex.away]?.name || ex.awayName || "";
+        return isSameFixturePair(eh, ea, hName, aName);
+      })) {
+        continue;
+      }
+      uniqueMatches.push(m);
+    }
+
+    for (const m of uniqueMatches) {
       const lg = getLeagueInfo(m);
       const cName = lg.country || "International";
       if (!countryMap.has(cName)) {
@@ -6844,9 +6861,6 @@
     } else if (activeCat === "TODAY") {
       blocks.push(renderTodayMismatchSection(todayM));
     } else {
-      if (activeCat === "ALL") {
-        blocks.push(renderTodayMismatchSection(todayM));
-      }
       if (activeCat === "ALL" || activeCat === "STRONG_HOME") {
         blocks.push(
           renderMismatchSection(
@@ -8546,6 +8560,7 @@
   function renderWinningLeagueView() {
     const todayIso = getTodayIso();
     const rawPool = deduplicateMatches([
+      ...getUnifiedSystemActiveGames(),
       ...getAllTodayGamesPool(),
       ...liveMatches.filter((m) => !isNcaaOrWomenMatch(m)),
       ...finishedTodayMatches.filter((m) => !isNcaaOrWomenMatch(m))
@@ -8556,10 +8571,33 @@
       window.__seenWinningLeagueDate = todayIso;
     }
     for (const m of rawPool) {
-      const k = String(m.id || `${m.homeTeamName || m.homeName || ""}-${m.awayTeamName || m.awayName || ""}`).toLowerCase();
+      const hName = m.homeTeamName || m.homeName || TEAMS[m.home]?.name || "";
+      const aName = m.awayTeamName || m.awayName || TEAMS[m.away]?.name || "";
+      let matchedKey = null;
+      for (const [ek, em] of window.__seenWinningLeagueFixtures.entries()) {
+        const eh = em.homeTeamName || em.homeName || TEAMS[em.home]?.name || "";
+        const ea = em.awayTeamName || em.awayName || TEAMS[em.away]?.name || "";
+        if (isSameFixturePair(eh, ea, hName, aName)) {
+          matchedKey = ek;
+          break;
+        }
+      }
+      const k = matchedKey || String(m.id || `${hName}-${aName}`).toLowerCase();
       window.__seenWinningLeagueFixtures.set(k, m);
     }
-    const pool = sortMatchesInOrder(Array.from(window.__seenWinningLeagueFixtures.values()));
+    const pool = [];
+    for (const m of sortMatchesInOrder(deduplicateMatches(Array.from(window.__seenWinningLeagueFixtures.values())))) {
+      const hName = m.homeTeamName || m.homeName || TEAMS[m.home]?.name || "";
+      const aName = m.awayTeamName || m.awayName || TEAMS[m.away]?.name || "";
+      if (hName && aName && pool.some((ex) => {
+        const eh = ex.homeTeamName || ex.homeName || TEAMS[ex.home]?.name || "";
+        const ea = ex.awayTeamName || ex.awayName || TEAMS[ex.away]?.name || "";
+        return isSameFixturePair(eh, ea, hName, aName);
+      })) {
+        continue;
+      }
+      pool.push(m);
+    }
 
     const withTips = pool.map((m) => {
       const tip = m.optaTip || (typeof RT?.computeOptaIntelTipForMatch === "function" ? RT.computeOptaIntelTipForMatch(m, footyMetricsData) : null);
@@ -8568,12 +8606,25 @@
 
     const tipsHtml = withTips.map(({ m, tip }) => {
       if (!tip) return "";
+      const hName = m.homeTeamName || m.homeName || TEAMS[m.home]?.name || "Home";
+      const aName = m.awayTeamName || m.awayName || TEAMS[m.away]?.name || "Away";
+      const hLogo = m.homeLogo || TEAMS[m.home]?.logo || "";
+      const aLogo = m.awayLogo || TEAMS[m.away]?.logo || "";
+      const lg = getLeagueInfo(m);
+      const isLive = isMatchTrulyLive(m);
       const highEv = Number(tip.evPct || 0) >= 5;
+      const isUnanimous = String(tip.consensusStatus || "").startsWith("UNANIMOUS");
       return `
-        <div class="panel p-3 tip-card ${highEv ? "win-card" : ""}" style="border-left:4px solid ${highEv ? "#10b981" : "#2563eb"};margin-bottom:10px;">
+        <div class="panel p-3 tip-card ${highEv ? "win-card" : ""}" data-match-id="${m.id}" style="border-left:4px solid ${isUnanimous ? "#10b981" : "#2563eb"};margin-bottom:10px;cursor:pointer;">
           <div class="flex items-center justify-between gap-2 flex-wrap">
-            <b>${escapeHtml(m.homeName || m.homeTeamName || "Home")} vs ${escapeHtml(m.awayName || m.awayTeamName || "Away")}</b>
-            <span class="text-xs text-muted">${escapeHtml(m.leagueName || m.league || "Football")} • ${escapeHtml(m.kickoffTime || m.displayTime || "Today")}</span>
+            <div class="flex items-center gap-2 min-w-0">
+              ${crestImg(hLogo, hName, "#10B981", 20)}
+              <b>${escapeHtml(hName)}</b>
+              ${isLive && m.homeScore !== null && m.awayScore !== null ? `<span class="font-mono font-bold text-brand px-1.5">${m.homeScore} - ${m.awayScore}</span>` : `<span class="text-xs text-muted">vs</span>`}
+              <b>${escapeHtml(aName)}</b>
+              ${crestImg(aLogo, aName, "#3B82F6", 20)}
+            </div>
+            <span class="text-xs text-muted">${escapeHtml(lg.name || m.leagueName || "Football")} • ${isLive ? `🔴 LIVE ${escapeHtml(m.liveClock || m.displayTime || "")}` : escapeHtml(m.kickoffTime || m.displayTime || "Today")}</span>
           </div>
           <div style="font-size:15px;font-weight:700;margin-top:6px;color:var(--brand);">${escapeHtml(tip.fairOddsTip || `${tip.tipLabel} @ ${tip.bookieOdd || tip.odd}`)}</div>
           <div class="text-xs mt-1">${escapeHtml(tip.consensusStatus || "")} • Conf ${tip.confidencePct || 0}% • EV ${tip.evPct >= 0 ? "+" : ""}${tip.evPct || 0}% • ${tip.votesForPick || 0}/5 Engines</div>
@@ -8585,7 +8636,7 @@
       <div class="hero-banner">
         <div class="flex items-center gap-2 flex-wrap">
           <span class="sure-pill-tag" style="background:#059669;color:#fff;">🏆 WINNING LEAGUE · 10 ALLOWED LEAGUES</span>
-          <span class="sure-pill-tag">${pool.length} MATCHES TODAY</span>
+          <span class="sure-pill-tag">${pool.length} UNIQUE MATCHES TODAY</span>
         </div>
         <h1 class="mt-2">Winning League (${escapeHtml(getTodayIso())})</h1>
         <p>Matches from your 10 allowed competitions across Europe (UEFA), Asia (AFC), South America (CONMEBOL), and Africa (CAF).</p>
@@ -8595,7 +8646,7 @@
       </div>
       ${pool.length === 0
         ? `<div class="empty-state"><h3>No matches scheduled today in these Winning Leagues</h3><p class="text-sm">Check back when fixtures from your 10 allowed leagues are on today's slate.</p></div>`
-        : `${tipsHtml}${renderCountryGroupedLeagues(pool, false)}`
+        : tipsHtml
       }
     `;
   }

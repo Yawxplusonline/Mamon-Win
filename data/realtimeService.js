@@ -1059,9 +1059,18 @@ window.MAMON_REALTIME = (() => {
     const swapped = (nh1 === na2 && na1 === nh2) || (matchTeamsSimilar(nh1, na2) && matchTeamsSimilar(na1, nh2));
     if (!direct && !swapped) return false;
 
-    const t1 = Number(m1.timestamp || m1.estimateStartTime || 0);
-    const t2 = Number(m2.timestamp || m2.estimateStartTime || 0);
-    if (t1 > 0 && t2 > 0 && Math.abs(t1 - t2) > 24 * 3600000) {
+    const normTs = (val) => {
+      if (typeof val === "string") {
+        const parsed = Date.parse(val);
+        return Number.isFinite(parsed) ? parsed : 0;
+      }
+      const n = Number(val || 0);
+      if (!Number.isFinite(n) || n <= 0) return 0;
+      return n < 1e12 ? n * 1000 : n;
+    };
+    const t1 = normTs(m1.timestamp || m1.estimateStartTime || m1.isoDateTime);
+    const t2 = normTs(m2.timestamp || m2.estimateStartTime || m2.isoDateTime);
+    if (t1 > 0 && t2 > 0 && Math.abs(t1 - t2) > 48 * 3600000) {
       return false;
     }
     return true;

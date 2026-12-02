@@ -988,7 +988,7 @@ window.MAMON_REALTIME = (() => {
       .normalize("NFD")
       .replace(/[\u0300-\u036f]/g, "")
       .replace(/[^a-z0-9]/g, " ")
-      .replace(/\b(fc|cf|sc|afc|ac|as|us|cd|ud|rcd|rc|sd|sv|vfl|vfb|fsv|tsg|rb|bsc|fk|sk|if|bk|ik|aik|city|town|united|utd|spor|kulubu)\b/g, " ")
+      .replace(/\b(fc|cf|sc|afc|ac|as|us|ca|cs|cd|ud|rcd|rc|sd|sv|vfl|vfb|fsv|tsg|rb|bsc|fk|sk|if|bk|ik|aik|club|clube|atletico|city|town|united|utd|spor|kulubu)\b/g, " ")
       .replace(/\s+/g, " ")
       .trim();
     if (RT_TEAM_ALIASES[cleaned]) return RT_TEAM_ALIASES[cleaned];
@@ -1028,7 +1028,7 @@ window.MAMON_REALTIME = (() => {
       .replace(/[^a-z0-9]/g, " ")
       .replace(/\b(saint)\b/g, "st")
       .replace(/\b(under\s*2[0-3]|sub\s*2[0-3])\b/g, "u21")
-      .replace(/\b(fc|cf|sc|afc|ac|as|us|cd|ud|rcd|rc|sd|sv|vfl|vfb|fsv|tsg|rb|bsc|fk|sk|if|bk|ik|aik|sad|club|clube|deportivo|city|town|united|utd)\b/g, " ")
+      .replace(/\b(fc|cf|sc|afc|ac|as|us|ca|cs|cd|ud|rcd|rc|sd|sv|vfl|vfb|fsv|tsg|rb|bsc|fk|sk|if|bk|ik|aik|sad|club|clube|atletico|deportivo|city|town|united|utd)\b/g, " ")
       .replace(/\s+/g, " ")
       .trim();
   }
@@ -5282,14 +5282,15 @@ window.MAMON_REALTIME = (() => {
 
     // Build unified candidate pool across ALL 10 system leagues from Bookmakers + Matches + FootyMetrics
     const unifiedCandidates = [];
-    const seenPair = new Set();
 
     const pushCandidate = (cand) => {
       if (!cand || !cand.homeTeamName || !cand.awayTeamName) return;
       if (isNcaaOrWomenSoccer(cand.country, cand.league, cand.leagueSlug, cand.homeTeamName, cand.awayTeamName)) return;
-      const pk = `${normalizeRuninTeamKey(cand.homeTeamName)}|${normalizeRuninTeamKey(cand.awayTeamName)}`;
-      if (!pk || seenPair.has(pk)) return;
-      seenPair.add(pk);
+      const dup = unifiedCandidates.some((ex) =>
+        (matchTeamsSimilar(ex.homeTeamName, cand.homeTeamName) && matchTeamsSimilar(ex.awayTeamName, cand.awayTeamName)) ||
+        (matchTeamsSimilar(ex.homeTeamName, cand.awayTeamName) && matchTeamsSimilar(ex.awayTeamName, cand.homeTeamName))
+      );
+      if (dup) return;
 
       // Hydrate missing stats from our 10/10 live DATA.STANDINGS tables
       const stH = lookupStandingsRowByTeam(cand.homeTeamName, cand.league);

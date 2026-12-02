@@ -3201,13 +3201,31 @@
   }
 
   // ============ UNIFIED ACTIVE SYSTEM GAMES POOL (ALL 10 LEAGUES: LIVE + PRE-MATCH) ============
+  function isSameFixturePair(h1, a1, h2, a2) {
+    if (!h1 || !a1 || !h2 || !a2) return false;
+    if (RT?.matchTeamsSimilar) {
+      return (
+        (RT.matchTeamsSimilar(h1, h2) && RT.matchTeamsSimilar(a1, a2)) ||
+        (RT.matchTeamsSimilar(h1, a2) && RT.matchTeamsSimilar(a1, h2))
+      );
+    }
+    const clean = (s) =>
+      String(s || "")
+        .toLowerCase()
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .replace(/[^a-z0-9]/g, " ")
+        .replace(/\b(fc|cf|sc|afc|ac|as|us|ca|cs|cd|ud|club|atletico)\b/g, " ")
+        .replace(/\s+/g, " ")
+        .trim();
+    const ch1 = clean(h1), ca1 = clean(a1), ch2 = clean(h2), ca2 = clean(a2);
+    const sim = (x, y) => x && y && (x === y || (x.length >= 4 && y.length >= 4 && (x.includes(y) || y.includes(x))));
+    return (sim(ch1, ch2) && sim(ca1, ca2)) || (sim(ch1, ca2) && sim(ca1, ch2));
+  }
+
   function getUnifiedSystemActiveGames() {
     const todayIso = getTodayIso();
     const out = [];
-    const seen = new Map();
-
-    const normPairKey = (h, a) =>
-      `${String(h || "").toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 12)}|${String(a || "").toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 12)}`;
 
     const enrichWithLiveStandingsAndDrops = (m) => {
       const hName = m.homeTeamName || TEAMS[m.home]?.name || "Home";
@@ -3285,9 +3303,12 @@
       const hName = m.homeTeamName || TEAMS[m.home]?.name || "";
       const aName = m.awayTeamName || TEAMS[m.away]?.name || "";
       if (!hName || !aName) return;
-      const pk = normPairKey(hName, aName);
-      if (seen.has(pk)) {
-        const ex = seen.get(pk);
+      const ex = out.find((x) => {
+        const xh = x.homeTeamName || TEAMS[x.home]?.name || "";
+        const xa = x.awayTeamName || TEAMS[x.away]?.name || "";
+        return isSameFixturePair(xh, xa, hName, aName);
+      });
+      if (ex) {
         if (m.status === "LIVE" || m.isLive) {
           ex.status = "LIVE";
           ex.isLive = true;
@@ -3303,11 +3324,11 @@
         }
         if (!ex.bestOdds && m.bestOdds) ex.bestOdds = m.bestOdds;
         if (!ex.odds && m.odds) ex.odds = m.odds;
+        if (!ex.fmIntel && m.fmIntel) ex.fmIntel = m.fmIntel;
         enrichWithLiveStandingsAndDrops(ex);
         return;
       }
       const cloned = enrichWithLiveStandingsAndDrops({ ...m });
-      seen.set(pk, cloned);
       out.push(cloned);
     };
 
@@ -5987,7 +6008,6 @@
       ${renderHomeTodayGamesSection()}
       ${renderHomeHandicapValueCard()}
       ${renderHomeBookmakerMismatchCard()}
-      ${renderMatchesPanel(liveMatches.filter((m) => !isNcaaOrWomenMatch(m) && !isMatchTrulyLive(m)), upcomingTitle, true, true, "UPCOMING")}
       ${renderStandingsPanel()}
     `;
   }
@@ -6764,13 +6784,11 @@
 
     // Merge all active games across the 10 system leagues (Bookmakers + ESPN + OneFootball + FootyMetrics)
     const allG = [...sportFilter(sc?.allGames || [])];
-    const seenBkKeys = new Set(allG.map((g) => `${String(g.homeTeamName || "").toLowerCase().replace(/[^a-z0-9]/g, "")}|${String(g.awayTeamName || "").toLowerCase().replace(/[^a-z0-9]/g, "")}`));
     for (const um of getUnifiedSystemActiveGames()) {
       const hName = um.homeTeamName || TEAMS[um.home]?.name || "";
       const aName = um.awayTeamName || TEAMS[um.away]?.name || "";
-      const pk = `${hName.toLowerCase().replace(/[^a-z0-9]/g, "")}|${aName.toLowerCase().replace(/[^a-z0-9]/g, "")}`;
-      if (!hName || !aName || seenBkKeys.has(pk)) continue;
-      seenBkKeys.add(pk);
+      if (!hName || !aName) continue;
+      if (allG.some((g) => isSameFixturePair(g.homeTeamName, g.awayTeamName, hName, aName))) continue;
       const ppg = um.analysis?.factors?.ppg || {};
       const o = um.bestOdds || um.odds || {};
       allG.push({
@@ -7933,10 +7951,22 @@
       window.__seenTodayFixturesDate = todayIso;
     }
     for (const m of deduped) {
-      const k = String(m.id || `${m.homeTeamName || m.homeName || ""}-${m.awayTeamName || m.awayName || ""}`).toLowerCase();
+      const hName = m.homeTeamName || TEAMS[m.home]?.name || "";
+      const aName = m.awayTeamName || TEAMS[m.away]?.name || "";
+      // Replace any previously cached entry for the same fixture (different provider ID / slightly different name)
+      let matchedKey = null;
+      for (const [ek, em] of window.__seenTodayFixtures.entries()) {
+        const eh = em.homeTeamName || TEAMS[em.home]?.name || "";
+        const ea = em.awayTeamName || TEAMS[em.away]?.name || "";
+        if (isSameFixturePair(eh, ea, hName, aName)) {
+          matchedKey = ek;
+          break;
+        }
+      }
+      const k = matchedKey || String(m.id || `${hName}-${aName}`).toLowerCase();
       window.__seenTodayFixtures.set(k, m);
     }
-    return sortMatchesInOrder(Array.from(window.__seenTodayFixtures.values()));
+    return sortMatchesInOrder(deduplicateMatches(Array.from(window.__seenTodayFixtures.values())));
   }
 
   function renderHomeTodayGamesSection() {

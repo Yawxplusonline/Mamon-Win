@@ -7656,22 +7656,34 @@
     const meta = getHistoryMeta(item.category, item.categoryLabel);
     const isWon = item.result === "WON";
     const isLost = item.result === "LOST";
-    const resultColor = isWon ? "#059669" : isLost ? "#dc2626" : "#64748b";
-    const resultBg = isWon ? "rgba(16,185,129,0.14)" : isLost ? "rgba(220,38,38,0.14)" : "rgba(100,116,139,0.14)";
+    const isPending = item.result === "PENDING";
+    const resultColor = isWon ? "#059669" : isLost ? "#dc2626" : isPending ? "#2563eb" : "#64748b";
+    const resultBg = isWon ? "rgba(16,185,129,0.14)" : isLost ? "rgba(220,38,38,0.14)" : isPending ? "rgba(37,99,235,0.12)" : "rgba(100,116,139,0.14)";
     const resultBadge = isWon
       ? `✅ WON (+${Number(item.profitUnits || 0).toFixed(2)}u)`
       : isLost
         ? `❌ LOST (-1.00u)`
-        : `⚪ VOID (0.00u)`;
+        : isPending
+          ? `⏳ CLOSING-LINE LOGGED`
+          : `⚪ VOID (0.00u)`;
+
+    const openOdd = Number(item.openOdds || item.odds || 1).toFixed(2);
+    const closeOdd = Number(item.closingOdds || item.odds || 1).toFixed(2);
+    const clvNum = Number(item.clvPct || 0);
+    const clvColor = clvNum > 0 ? "#059669" : clvNum < 0 ? "#dc2626" : "#64748b";
+    const clvText = `${clvNum >= 0 ? "+" : ""}${clvNum.toFixed(1)}% CLV`;
+    const snapTime = item.closingLineAt ? new Date(item.closingLineAt).toISOString().slice(11, 16) + " UTC" : "";
+    const hasScore = Number.isFinite(Number(item.homeScore)) && Number.isFinite(Number(item.awayScore));
 
     return `
       <article class="panel p-3" style="border-left:4px solid ${resultColor};">
         <div class="flex items-center justify-between gap-2 flex-wrap">
           <div class="flex items-center gap-2 flex-wrap text-xs text-muted">
-            <span class="sure-pill-tag" style="background:${meta.color};color:#fff;font-weight:700;">${meta.icon} ${escapeHtml(meta.label)}</span>
-            <span class="font-semibold text-text">${escapeHtml(item.country ? `${item.country} · ${item.league}` : item.league)}</span>
+            <span class="sure-pill-tag" style="background:${meta.color};color:#fff;font-weight:700;">${escapeHtml(item.flag || "⚽")} ${escapeHtml(item.league || "System League")}</span>
             <span class="font-mono">· ${escapeHtml(item.isoDate || "")}</span>
-            <span class="font-mono px-1.5 py-0.5 rounded" style="background:rgba(15,118,110,0.14);color:#0f766e;font-weight:700;">FT ${item.homeScore} - ${item.awayScore}</span>
+            ${hasScore
+              ? `<span class="font-mono px-1.5 py-0.5 rounded" style="background:rgba(15,118,110,0.14);color:#0f766e;font-weight:700;">FT ${item.homeScore} - ${item.awayScore}</span>`
+              : `<span class="font-mono px-1.5 py-0.5 rounded" style="background:rgba(37,99,235,0.12);color:#2563eb;font-weight:700;">LIVE / SCHEDULED</span>`}
           </div>
           <span class="sure-pill-tag font-mono" style="background:${resultBg};color:${resultColor};border:1px solid ${resultColor};font-weight:800;">${resultBadge}</span>
         </div>
@@ -7680,17 +7692,24 @@
           <div class="flex items-center gap-2 font-bold text-sm text-text min-w-0">
             ${crestImg(item.homeLogo, item.home, "#10B981", 20)}
             <span class="truncate">${escapeHtml(item.home)}</span>
-            <span class="font-mono px-2 py-0.5 rounded text-xs" style="background:var(--ground-subtle);font-weight:800;">${item.homeScore} : ${item.awayScore}</span>
+            <span class="font-mono px-2 py-0.5 rounded text-xs" style="background:var(--ground-subtle);font-weight:800;">${hasScore ? `${item.homeScore} : ${item.awayScore}` : "vs"}</span>
             <span class="truncate">${escapeHtml(item.away)}</span>
             ${crestImg(item.awayLogo, item.away, "#3B82F6", 20)}
           </div>
           <div class="flex items-center gap-2 flex-wrap">
-            <span class="ppg-chip" style="font-weight:800;">Tip: ${escapeHtml(item.market)} @ ${Number(item.odds || 1).toFixed(2)}</span>
-            ${item.fbGameId ? `<span class="font-mono text-xs text-muted">FB #${escapeHtml(String(item.fbGameId))}</span>` : ""}
+            <span class="ppg-chip" style="font-weight:800;">🎯 ${escapeHtml(item.market)} @ ${Number(item.odds || 1).toFixed(2)}</span>
           </div>
         </div>
 
-        ${item.reason ? `<div class="text-xs text-text-secondary mt-1.5">${escapeHtml(item.reason)}</div>` : ""}
+        <div class="flex items-center justify-between gap-2 flex-wrap mt-2 pt-2 text-xs" style="border-top:1px dashed var(--line-soft);">
+          <div class="flex items-center gap-2 flex-wrap font-mono">
+            <span class="text-muted">Closing-Line Snapshot:</span>
+            <span>Open <strong>${openOdd}</strong> &rarr; Close <strong>${closeOdd}</strong></span>
+            <span class="px-1.5 py-0.5 rounded font-bold" style="background:rgba(148,163,184,0.14);color:${clvColor};">${clvText}</span>
+            ${snapTime ? `<span class="text-muted">· Logged ${escapeHtml(snapTime)}</span>` : ""}
+          </div>
+          ${item.reason ? `<span class="text-text-secondary truncate">${escapeHtml(item.reason)}</span>` : ""}
+        </div>
       </article>
     `;
   }
@@ -7701,79 +7720,92 @@
     }
 
     const todayIso = getTodayIso();
-    const allItems = (tipHistoryData?.items || []).filter((x) => !x.isoDate || x.isoDate === todayIso);
-    const dailyLeaderboard = tipHistoryData?.summary?.byDate || [];
-    const groupBy = state.activeHistoryGroupBy || "SECTION";
+    const startIso = tipHistoryData?.startDate || "2026-12-02";
+    const allItems = (tipHistoryData?.items || []).filter(isAllowedFourLeagues);
+    const daysLedger = Array.isArray(tipHistoryData?.days) ? tipHistoryData.days : [];
+    const activeDateFilter = state.activeHistoryDate || "ALL";
+    const groupBy = state.activeHistoryGroupBy || "DATE";
     const outcomeFilter = state.activeHistoryOutcome || "ALL";
-    const catFilter = state.activeHistoryCategory || "ALL";
     const searchQ = (state.historySearch || "").trim().toLowerCase();
 
     const filtered = allItems.filter((x) => {
+      if (activeDateFilter !== "ALL" && x.isoDate !== activeDateFilter) return false;
       if (outcomeFilter !== "ALL" && x.result !== outcomeFilter) return false;
-      if (catFilter === "SHOTS_ON_TARGET") {
-        if (!String(x.market || "").toLowerCase().includes("shot")) return false;
-      } else if (catFilter === "THROW_INS") {
-        if (!String(x.market || "").toLowerCase().includes("throw")) return false;
-      } else if (catFilter !== "ALL" && x.category !== catFilter) {
-        return false;
-      }
       if (searchQ) {
-        const hay = `${x.home} ${x.away} ${x.league} ${x.country} ${x.market} ${x.categoryLabel}`.toLowerCase();
+        const hay = `${x.home} ${x.away} ${x.league} ${x.country} ${x.market} ${x.isoDate}`.toLowerCase();
         if (!hay.includes(searchQ)) return false;
       }
       return true;
     });
 
-    // Build groups dynamically based on activeHistoryGroupBy
+    // Build groups dynamically (defaults to Day-by-Day starting from Today onward)
     const groupsMap = new Map();
+    if (groupBy === "DATE" && daysLedger.length > 0 && !searchQ && outcomeFilter === "ALL") {
+      for (const d of daysLedger) {
+        if (activeDateFilter !== "ALL" && d.date !== activeDateFilter) continue;
+        groupsMap.set(d.date, {
+          key: d.date,
+          title: d.label || d.date,
+          icon: "📅",
+          color: d.isToday ? "#0284c7" : "#059669",
+          items: [],
+          won: 0,
+          lost: 0,
+          void: 0,
+          pending: 0,
+          netUnits: 0
+        });
+      }
+    }
+
     for (const item of filtered) {
       let gKey = "";
       let gTitle = "";
-      let gIcon = "📂";
+      let gIcon = "📅";
       let gColor = "#0f766e";
 
       if (groupBy === "LEAGUE") {
-        const lgLabel = item.country ? `${item.country} · ${item.league}` : (item.league || "Other Competitions");
+        const lgLabel = `${item.flag || "🏆"} ${item.league || "System League"}`;
         gKey = lgLabel;
         gTitle = lgLabel;
-        gIcon = "🏆";
-        gColor = "#2563eb";
-      } else if (groupBy === "DATE") {
-        const dIso = item.isoDate || "Today";
-        const todayIso = new Date().toISOString().slice(0, 10);
-        const yestIso = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
-        gKey = dIso;
-        gTitle = dIso === todayIso ? `Today (${dIso})` : dIso === yestIso ? `Yesterday (${dIso})` : dIso;
-        gIcon = "📅";
-        gColor = "#0d9488";
-      } else if (groupBy === "RESULT") {
-        gKey = item.result || "WON";
-        gTitle = gKey === "WON" ? "✅ Won Tips" : gKey === "LOST" ? "❌ Lost Tips" : "⚪ Void / Push Tips";
         gIcon = "";
-        gColor = gKey === "WON" ? "#059669" : gKey === "LOST" ? "#dc2626" : "#64748b";
+        gColor = "#2563eb";
+      } else if (groupBy === "RESULT") {
+        gKey = item.result || "PENDING";
+        gTitle = gKey === "WON" ? "✅ Won Tips" : gKey === "LOST" ? "❌ Lost Tips" : gKey === "PENDING" ? "⏳ Closing-Line Snapshotted (Active)" : "⚪ Void / Push";
+        gIcon = "";
+        gColor = gKey === "WON" ? "#059669" : gKey === "LOST" ? "#dc2626" : gKey === "PENDING" ? "#2563eb" : "#64748b";
       } else {
-        const meta = getHistoryMeta(item.category, item.categoryLabel);
-        gKey = item.category || "SURE_ODDS";
-        gTitle = meta.label;
-        gIcon = meta.icon;
-        gColor = meta.color;
+        const dIso = item.isoDate || todayIso;
+        const matchedDay = daysLedger.find((d) => d.date === dIso);
+        gKey = dIso;
+        gTitle = matchedDay?.label || (dIso === todayIso ? `Today (${dIso})` : dIso);
+        gIcon = "📅";
+        gColor = dIso === todayIso ? "#0284c7" : "#059669";
       }
 
       if (!groupsMap.has(gKey)) {
-        groupsMap.set(gKey, { key: gKey, title: gTitle, icon: gIcon, color: gColor, items: [], won: 0, lost: 0, void: 0, netUnits: 0 });
+        groupsMap.set(gKey, { key: gKey, title: gTitle, icon: gIcon, color: gColor, items: [], won: 0, lost: 0, void: 0, pending: 0, netUnits: 0 });
       }
       const grp = groupsMap.get(gKey);
       grp.items.push(item);
-      if (item.result === "WON") grp.won++;
-      else if (item.result === "LOST") grp.lost++;
-      else grp.void++;
-      grp.netUnits = Math.round((grp.netUnits + (Number(item.profitUnits) || 0)) * 100) / 100;
+      if (item.result === "WON") {
+        grp.won++;
+        grp.netUnits = Math.round((grp.netUnits + (Number(item.profitUnits) || 0)) * 100) / 100;
+      } else if (item.result === "LOST") {
+        grp.lost++;
+        grp.netUnits = Math.round((grp.netUnits + (Number(item.profitUnits) || -1)) * 100) / 100;
+      } else if (item.result === "VOID") {
+        grp.void++;
+      } else {
+        grp.pending++;
+      }
     }
 
     const groups = Array.from(groupsMap.values()).sort((a, b) => {
       if (groupBy === "DATE") return b.key.localeCompare(a.key);
       if (groupBy === "RESULT") {
-        const ord = { WON: 0, LOST: 1, VOID: 2 };
+        const ord = { WON: 0, LOST: 1, PENDING: 2, VOID: 3 };
         return (ord[a.key] ?? 9) - (ord[b.key] ?? 9);
       }
       return b.items.length - a.items.length;
@@ -7781,31 +7813,33 @@
 
     const fWon = filtered.filter((x) => x.result === "WON").length;
     const fLost = filtered.filter((x) => x.result === "LOST").length;
-    const fVoid = filtered.filter((x) => x.result === "VOID").length;
+    const fPending = filtered.filter((x) => x.result === "PENDING").length;
     const fDecided = fWon + fLost;
     const fWr = fDecided > 0 ? Math.round((fWon / fDecided) * 1000) / 10 : 0;
-    const fNet = Math.round(filtered.reduce((acc, x) => acc + (Number(x.profitUnits) || 0), 0) * 100) / 100;
-
-    const catsPresent = tipHistoryData?.categoryStats || [];
+    const fNet = Math.round(
+      filtered.filter((x) => x.result === "WON" || x.result === "LOST").reduce((acc, x) => acc + (Number(x.profitUnits) || 0), 0) * 100
+    ) / 100;
+    const clvList = filtered.map((x) => Number(x.clvPct)).filter((v) => Number.isFinite(v));
+    const avgClv = clvList.length ? Math.round((clvList.reduce((a, b) => a + b, 0) / clvList.length) * 10) / 10 : 0;
 
     return `
       <div class="hero-banner">
         <div class="flex items-center justify-between gap-2 flex-wrap">
           <div class="flex items-center gap-2 flex-wrap">
-            <span class="sure-pill-tag" style="background:#0f766e;color:#fff;">📜 SETTLED TIPS LEDGER</span>
-            <span class="sure-pill-tag">${allItems.length} PLAYED MATCHES SETTLED</span>
+            <span class="sure-pill-tag" style="background:#059669;color:#fff;font-weight:800;">🟢 AUTOMATIC RESULTS LOGGER &amp; CLOSING-LINE SNAPSHOTTING ACTIVE</span>
+            <span class="sure-pill-tag">DAY BY DAY · STARTING ${escapeHtml(startIso)}</span>
           </div>
           <button type="button" class="analyze-inline-btn" data-history-refresh="1" style="background:#13A87E;color:#07100F;border-color:#7CE8C4;font-weight:700;">
-            ${isLoadingTipHistory ? "⟳ Grading Played Results..." : "↻ Sync & Settle Played Results"}
+            ${isLoadingTipHistory ? "⟳ Syncing & Snapshotting..." : "↻ Sync Results & Snapshot Lines"}
           </button>
         </div>
-        <h1 class="mt-2">Played Tips History &amp; Verified Results</h1>
-        <p>Every tip played by the system is automatically recorded and graded against verified Final Time (FT) scores from Football.com, OneFootball, FootyMetrics, and ESPN — grouped cleanly by Tip Section, League, Date, or Result.</p>
+        <h1 class="mt-2">📊 Win / Loss History</h1>
+        <p>Automatic Results Logger &amp; Closing-Line Snapshotting across all <strong>10 allowed system leagues</strong> — recording opening odds, locking closing-line snapshots before kickoff, and grading every Final Time (FT) result day by day starting from <strong>Today (${escapeHtml(startIso)})</strong>.</p>
 
-        <div class="grid gap-2 mt-3" style="grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));">
+        <div class="grid gap-2 mt-3" style="grid-template-columns: repeat(auto-fit, minmax(125px, 1fr));">
           <div class="panel p-2.5 text-center">
-            <div class="text-xs text-muted">Played Tips</div>
-            <div class="font-mono text-lg font-extrabold text-text">${filtered.length}</div>
+            <div class="text-xs text-muted">Settled Games</div>
+            <div class="font-mono text-lg font-extrabold text-text">${fDecided}</div>
           </div>
           <div class="panel p-2.5 text-center">
             <div class="text-xs text-muted">Won ✅</div>
@@ -7820,64 +7854,73 @@
             <div class="font-mono text-lg font-extrabold" style="color:${fWr >= 60 ? "#059669" : "#d97706"};">${fWr}%</div>
           </div>
           <div class="panel p-2.5 text-center">
-            <div class="text-xs text-muted">Net Profit (1u/tip)</div>
+            <div class="text-xs text-muted">Net Profit (1u)</div>
             <div class="font-mono text-lg font-extrabold" style="color:${fNet >= 0 ? "#059669" : "#dc2626"};">${fNet >= 0 ? `+${fNet.toFixed(2)}` : fNet.toFixed(2)}u</div>
           </div>
-        </div>
-        ${dailyLeaderboard.length > 0 ? `
-          <div class="mt-2.5 p-2.5 rounded-md flex items-center gap-2 flex-wrap text-xs" style="background:rgba(16,185,129,0.08);border:1px solid rgba(16,185,129,0.25);">
-            <strong style="color:#059669;">🏆 Daily Win Comparison (Best Days):</strong>
-            ${dailyLeaderboard.slice(0, 7).map((d, idx) => `<span class="px-2 py-0.5 rounded font-mono font-semibold" style="background:${d.date === todayIso ? "rgba(37,99,235,0.16)" : "rgba(255,255,255,0.08)"};border:1px solid rgba(148,163,184,0.25);">${idx === 0 ? "🥇 " : ""}${escapeHtml(d.date)}: <strong style="color:#10b981;">${d.won}W</strong>-${d.lost}L (${d.winRatePct}%)</span>`).join("")}
+          <div class="panel p-2.5 text-center">
+            <div class="text-xs text-muted">Active Snapshots</div>
+            <div class="font-mono text-lg font-extrabold" style="color:#2563eb;">${fPending}</div>
           </div>
-        ` : ""}
-
-        <div class="flex items-center justify-between gap-2 flex-wrap mt-3">
-          <div class="intel-tabs" style="border-radius:var(--radius-md);background:rgba(255,255,255,0.08);border-color:rgba(255,255,255,0.14);">
-            <button type="button" class="filter-chip${groupBy === "SECTION" ? " is-active" : ""}" data-history-groupby="SECTION">📂 Group by Tip Section</button>
-            <button type="button" class="filter-chip${groupBy === "LEAGUE" ? " is-active" : ""}" data-history-groupby="LEAGUE">🏆 Group by League</button>
-            <button type="button" class="filter-chip${groupBy === "DATE" ? " is-active" : ""}" data-history-groupby="DATE">📅 Group by Date</button>
-            <button type="button" class="filter-chip${groupBy === "RESULT" ? " is-active" : ""}" data-history-groupby="RESULT">✅ Group by Result</button>
+          <div class="panel p-2.5 text-center">
+            <div class="text-xs text-muted">Avg CLV</div>
+            <div class="font-mono text-lg font-extrabold" style="color:${avgClv >= 0 ? "#059669" : "#dc2626"};">${avgClv >= 0 ? "+" : ""}${avgClv.toFixed(1)}%</div>
           </div>
-          <input id="historySearchInput" type="search" value="${escapeHtml(state.historySearch || "")}" placeholder="Search team, league or tip..." class="px-3 py-1.5 text-xs rounded-md border" style="background:var(--ground);color:var(--text);min-width:210px;" />
         </div>
 
-        <div class="intel-tabs mt-2" style="border-radius:var(--radius-md);background:rgba(255,255,255,0.06);border-color:rgba(255,255,255,0.1);">
-          <button type="button" class="filter-chip${outcomeFilter === "ALL" ? " is-active" : ""}" data-history-outcome="ALL">All Results (${allItems.length})</button>
-          <button type="button" class="filter-chip${outcomeFilter === "WON" ? " is-active" : ""}" data-history-outcome="WON">✅ Won Only</button>
-          <button type="button" class="filter-chip${outcomeFilter === "LOST" ? " is-active" : ""}" data-history-outcome="LOST">❌ Lost Only</button>
-          <button type="button" class="filter-chip${outcomeFilter === "VOID" ? " is-active" : ""}" data-history-outcome="VOID">⚪ Void/Push</button>
-          <span class="subnav-sep" aria-hidden="true"></span>
-          <button type="button" class="filter-chip${catFilter === "ALL" ? " is-active" : ""}" data-history-cat="ALL">All Sections</button>
-          <button type="button" class="filter-chip${catFilter === "SHOTS_ON_TARGET" ? " is-active" : ""}" data-history-cat="SHOTS_ON_TARGET">🎯 Shots on Target (${allItems.filter((x) => String(x.market || "").toLowerCase().includes("shot")).length})</button>
-          <button type="button" class="filter-chip${catFilter === "THROW_INS" ? " is-active" : ""}" data-history-cat="THROW_INS">🤾 Throw-Ins (${allItems.filter((x) => String(x.market || "").toLowerCase().includes("throw")).length})</button>
-          ${catsPresent.map((c) => {
-            const meta = getHistoryMeta(c.key, c.label);
-            return `<button type="button" class="filter-chip${catFilter === c.key ? " is-active" : ""}" data-history-cat="${escapeHtml(c.key)}">${meta.icon} ${escapeHtml(meta.label)} (${c.total})</button>`;
+        <!-- Day-by-Day Timeline Bar (Starting Today -> Forward) -->
+        <div class="intel-tabs mt-3" style="border-radius:var(--radius-md);background:rgba(16,185,129,0.10);border:1px solid rgba(16,185,129,0.28);">
+          <button type="button" class="filter-chip${activeDateFilter === "ALL" ? " is-active" : ""}" data-history-date="ALL">📅 All Days (${allItems.length})</button>
+          ${[...daysLedger].reverse().map((d) => {
+            const dec = d.won + d.lost;
+            const summaryTag = dec > 0 ? `${d.won}W-${d.lost}L (${d.winRatePct}%)` : d.pending > 0 ? `${d.pending} Logged` : "0 Games";
+            return `<button type="button" class="filter-chip${activeDateFilter === d.date ? " is-active" : ""}" data-history-date="${escapeHtml(d.date)}">${escapeHtml(d.label)} · <span class="font-mono">${summaryTag}</span></button>`;
           }).join("")}
+        </div>
+
+        <div class="flex items-center justify-between gap-2 flex-wrap mt-2.5">
+          <div class="intel-tabs" style="border-radius:var(--radius-md);background:rgba(255,255,255,0.08);border-color:rgba(255,255,255,0.14);">
+            <button type="button" class="filter-chip${groupBy === "DATE" ? " is-active" : ""}" data-history-groupby="DATE">📅 Day by Day</button>
+            <button type="button" class="filter-chip${groupBy === "LEAGUE" ? " is-active" : ""}" data-history-groupby="LEAGUE">🏆 By League</button>
+            <button type="button" class="filter-chip${groupBy === "RESULT" ? " is-active" : ""}" data-history-groupby="RESULT">✅ By Result</button>
+          </div>
+          <div class="intel-tabs" style="border-radius:var(--radius-md);background:rgba(255,255,255,0.06);border-color:rgba(255,255,255,0.1);">
+            <button type="button" class="filter-chip${outcomeFilter === "ALL" ? " is-active" : ""}" data-history-outcome="ALL">All (${allItems.length})</button>
+            <button type="button" class="filter-chip${outcomeFilter === "WON" ? " is-active" : ""}" data-history-outcome="WON">✅ Won (${allItems.filter((x) => x.result === "WON").length})</button>
+            <button type="button" class="filter-chip${outcomeFilter === "LOST" ? " is-active" : ""}" data-history-outcome="LOST">❌ Lost (${allItems.filter((x) => x.result === "LOST").length})</button>
+            <button type="button" class="filter-chip${outcomeFilter === "PENDING" ? " is-active" : ""}" data-history-outcome="PENDING">⏳ Closing-Line Active (${allItems.filter((x) => x.result === "PENDING").length})</button>
+          </div>
+          <input id="historySearchInput" type="search" value="${escapeHtml(state.historySearch || "")}" placeholder="Search team, league or tip..." class="px-3 py-1.5 text-xs rounded-md border" style="background:var(--ground);color:var(--text);min-width:200px;" />
         </div>
       </div>
 
       ${!tipHistoryData
-        ? `<div class="empty-state"><h3>Grading played tips &amp; loading results...</h3></div>`
+        ? `<div class="empty-state"><h3>Syncing Automatic Results Logger &amp; Closing-Line Snapshots...</h3></div>`
         : groups.length === 0
-          ? `<div class="empty-state"><h3>No played tips match these filters</h3><p class="text-sm">Try switching back to All Results / All Sections or click Sync &amp; Settle Played Results.</p></div>`
+          ? `<div class="empty-state"><h3>No Win / Loss history entries match these filters</h3><p class="text-sm">Click "All Days" or click Sync Results &amp; Snapshot Lines above.</p></div>`
           : groups.map((grp) => {
               const dec = grp.won + grp.lost;
-              const wr = dec > 0 ? Math.round((grp.won / dec) * 100) : 0;
+              const wr = dec > 0 ? Math.round((grp.won / dec) * 1000) / 10 : 0;
               return `
                 <section class="panel-section mb-4" style="border-top:3px solid ${grp.color};">
                   <div class="panel-header" style="padding:12px 16px;">
                     <div class="flex items-center gap-2 flex-wrap">
                       <span class="font-bold text-base">${grp.icon ? `${grp.icon} ` : ""}${escapeHtml(grp.title)}</span>
-                      <span class="count">${grp.items.length} games</span>
+                      <span class="count">${grp.items.length} ${grp.items.length === 1 ? "game" : "games"}</span>
                     </div>
                     <div class="flex items-center gap-2 flex-wrap text-xs font-mono">
-                      <span class="sure-pill-tag" style="background:rgba(16,185,129,0.14);color:#059669;font-weight:800;">${grp.won}W - ${grp.lost}L${grp.void ? ` - ${grp.void}V` : ""} (${wr}%)</span>
-                      <span class="sure-pill-tag" style="background:${grp.netUnits >= 0 ? "rgba(16,185,129,0.14)" : "rgba(220,38,38,0.14)"};color:${grp.netUnits >= 0 ? "#059669" : "#dc2626"};font-weight:800;">${grp.netUnits >= 0 ? `+${grp.netUnits.toFixed(2)}` : grp.netUnits.toFixed(2)}u</span>
+                      ${dec > 0
+                        ? `<span class="sure-pill-tag" style="background:rgba(16,185,129,0.14);color:#059669;font-weight:800;">${grp.won}W - ${grp.lost}L (${wr}%)</span>
+                           <span class="sure-pill-tag" style="background:${grp.netUnits >= 0 ? "rgba(16,185,129,0.14)" : "rgba(220,38,38,0.14)"};color:${grp.netUnits >= 0 ? "#059669" : "#dc2626"};font-weight:800;">${grp.netUnits >= 0 ? `+${grp.netUnits.toFixed(2)}` : grp.netUnits.toFixed(2)}u</span>`
+                        : ""}
+                      ${grp.pending > 0
+                        ? `<span class="sure-pill-tag" style="background:rgba(37,99,235,0.14);color:#2563eb;font-weight:800;">⏳ ${grp.pending} Closing-Line Logged</span>`
+                        : ""}
                     </div>
                   </div>
                   <div class="p-3 flex flex-col gap-2.5">
-                    ${grp.items.map(renderHistoryPlayedRow).join("")}
+                    ${grp.items.length === 0
+                      ? `<div class="text-xs text-muted p-2">Automatic Results Logger is watching today's fixtures across all 10 system leagues.</div>`
+                      : grp.items.map(renderHistoryPlayedRow).join("")}
                   </div>
                 </section>
               `;
@@ -8660,7 +8703,7 @@
   window.__setTipsSubView = (v) => { state.tipsSubView = v; renderMainContent(); };
   window.__setHistorySubView = (v) => { state.historySubView = v; renderMainContent(); };
 
-  if (r === "/" || r === "" || r === "/upcoming" || r === "/upcoming-games" || r === "/strong-teams" || r === "/strong-teams-today" || r === "/power-picks" || r === "/community" || r === "/ou-props" || r === "/stat-props" || r === "/worst-teams" || r === "/worst-teams-today" || r === "/goals" || r === "/shots" || r === "/throwins" || r === "/tips" || r === "/best-tips" || r === "/safe-tips" || r === "/opta-intel" || r === "/opta" || r === "/footymetrics" || r === "/history" || r === "/results" || r === "/tip-history" || r.startsWith("/archives")) {
+  if (r === "/" || r === "" || r === "/upcoming" || r === "/upcoming-games" || r === "/strong-teams" || r === "/strong-teams-today" || r === "/power-picks" || r === "/community" || r === "/ou-props" || r === "/stat-props" || r === "/worst-teams" || r === "/worst-teams-today" || r === "/goals" || r === "/shots" || r === "/throwins" || r === "/tips" || r === "/best-tips" || r === "/safe-tips" || r === "/opta-intel" || r === "/opta" || r === "/footymetrics" || r.startsWith("/archives")) {
         main.innerHTML = renderHomeView();
       } else if (r === "/handicap" || r === "/handicap-tips" || r === "/value-bets") {
         main.innerHTML = renderHandicapValueBetsView();
@@ -8717,7 +8760,7 @@
             }, 140);
           });
         }
-      } else if (r === "/history_unused") {
+      } else if (r === "/history" || r === "/results" || r === "/tip-history") {
         main.innerHTML = renderHistoryView();
         const histSearch = document.getElementById("historySearchInput");
         if (histSearch) {
@@ -10334,9 +10377,17 @@
       return;
     }
 
+    const histDateBtn = e.target.closest("[data-history-date]");
+    if (histDateBtn) {
+      state.activeHistoryDate = histDateBtn.getAttribute("data-history-date") || "ALL";
+      saveState();
+      scheduleRenderMainContent();
+      return;
+    }
+
     const histGrpBtn = e.target.closest("[data-history-groupby]");
     if (histGrpBtn) {
-      state.activeHistoryGroupBy = histGrpBtn.getAttribute("data-history-groupby") || "SECTION";
+      state.activeHistoryGroupBy = histGrpBtn.getAttribute("data-history-groupby") || "DATE";
       saveState();
       scheduleRenderMainContent();
       return;

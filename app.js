@@ -2757,10 +2757,12 @@
     const homeWon = isFT && Number(m.homeScore) > Number(m.awayScore);
     const awayWon = isFT && Number(m.awayScore) > Number(m.homeScore);
     const best = m.analysis?.bestPick;
-    const isTipWithheld = Boolean(best?.tipWithheld || !best?.runinConfirmed);
-    const bestLabel = isTipWithheld ? "⛔ No Tip" : (best?.code || "1X");
-    const bestOddsLabel = isTipWithheld ? "Run-In Pending" : `@ ${formatOdds(best?.odds || m.odds?.home)}`;
-    const pickBadgeClass = isTipWithheld ? "is-withheld" : (best?.shieldApplied ? "is-shielded" : "is-confirmed");
+    const optaChipTip = m.optaTip || (RT?.computeOptaIntelTipForMatch ? RT.computeOptaIntelTipForMatch(m, footyMetricsData) : null);
+    const hasCleanValueTip = Boolean(optaChipTip && optaChipTip.isCleanValue && !optaChipTip.isShieldedSkip);
+    const isTipWithheld = !hasCleanValueTip;
+    const bestLabel = hasCleanValueTip ? (optaChipTip.shortLabel?.split(" @")[0] || best?.code || "1X") : "🛡️ Shielded";
+    const bestOddsLabel = hasCleanValueTip ? `@ ${formatOdds(optaChipTip.bookieOdd || optaChipTip.odd || best?.odds || m.odds?.home)}` : "Not Clean Value";
+    const pickBadgeClass = isTipWithheld ? "is-withheld" : "is-shielded";
 
     const liveRadar = isLive
       ? (m.liveRadar || m.analysis?.liveRadar || (RT?.computeLiveInPlayGoalRadar ? RT.computeLiveInPlayGoalRadar(m) : null))
@@ -2795,14 +2797,13 @@
     );
 
     const koParts = formatKickoffCompact(m);
-    const optaChipTip = m.optaTip || (RT?.computeOptaIntelTipForMatch ? RT.computeOptaIntelTipForMatch(m, footyMetricsData) : null);
     const fairBadgeStr = optaChipTip && optaChipTip.fairOdd
-      ? ` · Fair ${Number(optaChipTip.fairOdd).toFixed(2)} (${optaChipTip.evPct >= 0 ? "+" : ""}${optaChipTip.evPct}% EV)`
+      ? ` · Shin Fair ${Number(optaChipTip.fairOdd).toFixed(2)} (${optaChipTip.evPct >= 0 ? "+" : ""}${optaChipTip.evPct}% EV)`
       : "";
-    const optaStripHtml = optaChipTip
-      ? `<div class="match-intel-strip" title="5-Engine Consensus + Fair Odds (${escapeHtml(optaChipTip.sourceBadge || "Opta")} · ${optaChipTip.confidencePct}%): ${escapeHtml(optaChipTip.reason)}">
-          <span class="intel-tip-pill">🎯 Fair Odds Tip: ${escapeHtml(optaChipTip.shortLabel)}${escapeHtml(fairBadgeStr)}</span>
-          <span class="intel-stats-text">📊 ${escapeHtml(optaChipTip.metricsSummary)}</span>
+    const optaStripHtml = hasCleanValueTip
+      ? `<div class="match-intel-strip" title="APEX 21-Engine Clean Value (${optaChipTip.confidencePct}% · Kelly ${optaChipTip.autoStakePct}%): ${escapeHtml(optaChipTip.consensusStatus || "")}">
+          <span class="intel-tip-pill" style="background:rgba(16,185,129,0.16);color:#059669;border:1px solid rgba(16,185,129,0.35);">⚡ Clean Value: ${escapeHtml(optaChipTip.shortLabel)}${escapeHtml(fairBadgeStr)}</span>
+          <span class="intel-stats-text">📊 ${escapeHtml(optaChipTip.consensusStatus || "")}</span>
         </div>`
       : "";
     const optaChipHtml = "";
@@ -6495,7 +6496,10 @@
             ${earlyPromoted > 0 ? `<span class="sure-pill-tag" style="background:rgba(37,99,235,0.14);color:#2563eb;font-weight:800;">⏭️ ${earlyPromoted} EARLY NEXT-DAY PROMOTED</span>` : ""}
             ${probationCount > 0 ? `<span class="sure-pill-tag" style="background:rgba(245,158,11,0.14);color:#d97706;font-weight:700;">🔒 ${probationCount} Probation Club${probationCount > 1 ? "s" : ""}</span>` : ""}
           </div>
-          <span class="text-xs font-mono font-bold" style="color:#059669;">Brier: ${brierStr} · 8×8 Dixon-Coles + Shin De-Vig</span>
+          <div class="flex items-center gap-2">
+            <span class="text-xs font-mono font-bold" style="color:#059669;">Brier: ${brierStr} · 8×8 Dixon-Coles + Shin De-Vig</span>
+            <a href="/clean-value" data-route="/clean-value" class="btn-subtle text-xs" style="background:#059669;color:#fff;border-color:#059669;font-weight:800;">Open Bet Now Clean Value &rarr;</a>
+          </div>
         </div>
 
         <div class="p-3">
@@ -7339,25 +7343,44 @@
     `;
   }
 
+  function isCleanValueEligibleMatch(mOrGame) {
+    if (!mOrGame) return false;
+    if (mOrGame.apex && typeof mOrGame.apex.isCleanValue === "boolean") {
+      return mOrGame.apex.isCleanValue === true;
+    }
+    if (RT?.computeOptaIntelTipForMatch) {
+      const tip = RT.computeOptaIntelTipForMatch(mOrGame, footyMetricsData);
+      return Boolean(tip && tip.isCleanValue && !tip.isShieldedSkip);
+    }
+    return false;
+  }
+
   function renderOddsMismatchView() {
     const sc = bookmakerScan;
     const activeCat = state.activeMismatchCategory || "ALL";
     const activeSportKey = (state.activeSport || "ALL").toLowerCase();
     const spDef = ALLOWED_SPORTS.find((s) => s.key.toLowerCase() === activeSportKey) || { key: "football", label: "Football", icon: "⚽" };
 
-    const sportFilter = (list) => {
+    const sportFilter = (list, requireCleanValue = true) => {
       if (!Array.isArray(list)) return [];
-      const activeOnly = list.filter((m) => m && m.status !== "FT" && !m.isCompleted && !m.isAbandoned && isAllowedFourLeagues(m));
+      const activeOnly = list.filter((m) =>
+        m &&
+        m.status !== "FT" &&
+        !m.isCompleted &&
+        !m.isAbandoned &&
+        isAllowedFourLeagues(m) &&
+        (!requireCleanValue || isCleanValueEligibleMatch(m))
+      );
       if (!state.activeSport || state.activeSport === "ALL") return activeOnly;
       return activeOnly.filter((m) => (m.sport || "football").toLowerCase() === state.activeSport.toLowerCase());
     };
-    const sh = sportFilter(sc?.strongHomeMismatch || []);
-    const sa = sportFilter(sc?.strongAwayMismatch || []);
-    const wh = sportFilter(sc?.worstHomeMismatch || []);
-    const wa = sportFilter(sc?.worstAwayMismatch || []);
+    const sh = sportFilter(sc?.strongHomeMismatch || [], true);
+    const sa = sportFilter(sc?.strongAwayMismatch || [], true);
+    const wh = sportFilter(sc?.worstHomeMismatch || [], true);
+    const wa = sportFilter(sc?.worstAwayMismatch || [], true);
 
-    // Merge all active games across the 10 system leagues (Bookmakers + ESPN + OneFootball + FootyMetrics)
-    const allG = [...sportFilter(sc?.allGames || [])];
+    // Merge all active games across Football.com leagues (for All Scraped Games reference tab)
+    const allG = [...sportFilter(sc?.allGames || [], false)];
     for (const um of getUnifiedSystemActiveGames()) {
       const hName = um.homeTeamName || TEAMS[um.home]?.name || "";
       const aName = um.awayTeamName || TEAMS[um.away]?.name || "";
@@ -7506,7 +7529,7 @@
     const handData = RT.buildHandicapValueBets(pool, bookmakerScan, footyMetricsData);
     const activeFilter = state.activeHandicapFilter || "ALL";
 
-    let tips = (handData.allTips || []).filter(isAllowedFourLeagues);
+    let tips = (handData.allTips || []).filter((t) => isAllowedFourLeagues(t) && isCleanValueEligibleMatch(t));
     // Filter by active sport if not ALL
     if (state.activeSport && state.activeSport !== "ALL") {
       tips = tips.filter((t) => (t.sport || "football").toLowerCase() === state.activeSport.toLowerCase());
@@ -9107,6 +9130,151 @@
     );
   }
 
+  function renderCleanValueView() {
+    const todayIso = getTodayIso();
+    const activePool = getUnifiedSystemActiveGames();
+    const evaluated = RT?.computeOptaIntelTipForMatch
+      ? activePool.map((m) => ({ m, tip: RT.computeOptaIntelTipForMatch(m, footyMetricsData) })).filter((x) => Boolean(x.tip))
+      : [];
+
+    const cleanPicks = evaluated
+      .filter((x) => x.tip.isCleanValue && !x.tip.isShieldedSkip)
+      .sort((a, b) =>
+        (b.tip.isDailyWinningLock ? 1 : 0) - (a.tip.isDailyWinningLock ? 1 : 0) ||
+        (b.tip.votesForPick - a.tip.votesForPick) ||
+        (b.tip.evPct - a.tip.evPct)
+      );
+    const blockedCount = evaluated.length - cleanPicks.length;
+    const activeLeaguesCount = bookmakerScan?.activeLeagueCount || new Set(activePool.map((x) => x.leagueName || x.league).filter(Boolean)).size;
+    const earlyPromoted = Number(bookmakerScan?.earlyNextDayPromoted || 0);
+    const smartCashList = cleanPicks.filter((x) => x.tip.smartCash?.triggered);
+    const slipsData = window.APEX_ENGINE?.buildApexLegsSlips
+      ? window.APEX_ENGINE.buildApexLegsSlips(cleanPicks.map((x) => ({ match: x.m, apex: x.tip.apex || x.tip })))
+      : (bookmakerScan?.legsSlips || { slips: [] });
+    const slips = slipsData?.slips || [];
+    const brierStr = Number.isFinite(Number(tipHistoryData?.summary?.avgBrierScore))
+      ? Number(tipHistoryData.summary.avgBrierScore).toFixed(4)
+      : "Tracking";
+    const probationCount = Number(tipHistoryData?.summary?.probationCount || 0);
+
+    const cardsHtml = cleanPicks.map(({ m, tip }) => {
+      const hName = m.homeTeamName || m.homeName || TEAMS[m.home]?.name || "Home";
+      const aName = m.awayTeamName || m.awayName || TEAMS[m.away]?.name || "Away";
+      const hLogo = m.homeLogo || TEAMS[m.home]?.logo || "";
+      const aLogo = m.awayLogo || TEAMS[m.away]?.logo || "";
+      const lg = getLeagueInfo(m);
+      const isLive = isMatchTrulyLive(m);
+      const isLock = Boolean(tip.isDailyWinningLock);
+      const borderColor = isLock ? "#059669" : "#2563eb";
+      const koLabel = m.isEarlyNextDay && m.earlyNextDayLabel
+        ? m.earlyNextDayLabel
+        : (isLive ? `🔴 LIVE ${m.liveClock || m.displayTime || ""}` : (m.kickoffTime || m.displayTime || "Today"));
+      const copyText = `${hName} vs ${aName} — ${tip.tipLabel} @ ${Number(tip.bookieOdd || tip.odd).toFixed(2)} (Shin Fair ${Number(tip.fairOdd).toFixed(2)}, +${tip.evPct}% EV)`;
+
+      return `
+        <article class="panel p-3.5 tip-card win-card" data-match-id="${m.id}" style="border-left:4px solid ${borderColor};cursor:pointer;">
+          <div class="flex items-center justify-between gap-2 flex-wrap mb-2">
+            <div class="flex items-center gap-1.5 flex-wrap">
+              <span class="sure-pill-tag" style="background:${borderColor};color:#fff;font-weight:800;font-size:11px;">${escapeHtml(tip.autoGradeLabel || (isLock ? "🔒 APEX DAILY LOCK" : "✅ APEX CLEAN VALUE"))}</span>
+              ${m.isEarlyNextDay ? `<span class="sure-pill-tag" style="background:rgba(37,99,235,0.14);color:#2563eb;font-weight:800;font-size:10.5px;">⏭️ ${escapeHtml(koLabel)}</span>` : ""}
+              ${tip.smartCash?.triggered ? `<span class="sure-pill-tag" style="background:#f59e0b;color:#111827;font-weight:800;font-size:10.5px;">💸 SMART CASH 4/4</span>` : ""}
+            </div>
+            <span class="font-mono text-xs font-extrabold" style="color:#059669;">Quarter-Kelly: ${Number(tip.autoStakePct || 0).toFixed(2)}% · ${Number(tip.autoStakeUnits || 1).toFixed(1)}u</span>
+          </div>
+
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <div class="flex items-center gap-2 min-w-0">
+              ${crestImg(hLogo, hName, "#10B981", 22)}
+              <strong class="text-base">${escapeHtml(hName)}</strong>
+              ${isLive && m.homeScore !== null && m.awayScore !== null ? `<span class="font-mono font-extrabold text-brand px-1.5">${m.homeScore} - ${m.awayScore}</span>` : `<span class="text-xs text-muted">vs</span>`}
+              <strong class="text-base">${escapeHtml(aName)}</strong>
+              ${crestImg(aLogo, aName, "#3B82F6", 22)}
+            </div>
+            <span class="text-xs text-muted">${escapeHtml(lg.name || m.leagueName || "Football")} · ${escapeHtml(koLabel)}</span>
+          </div>
+
+          <div class="flex items-center justify-between gap-2 flex-wrap mt-2.5">
+            <div style="font-size:15px;font-weight:800;color:var(--brand);">🎯 ${escapeHtml(tip.tipLabel)} @ ${Number(tip.bookieOdd || tip.odd).toFixed(2)}</div>
+            <button type="button" class="btn-subtle text-xs" style="font-weight:700;color:#059669;" data-copy-tip="${escapeHtml(copyText)}">Copy Tip 📋</button>
+          </div>
+
+          <div class="text-xs font-mono text-text-secondary mt-1.5 flex items-center gap-2 flex-wrap">
+            <span>${escapeHtml(tip.consensusStatus || "")}</span>
+            <span>· Prob ${tip.confidencePct}%</span>
+            <span>· Shin Fair ${Number(tip.fairOdd).toFixed(2)}</span>
+            <span style="color:#059669;font-weight:700;">· +${tip.evPct}% EV</span>
+            <span>· Juice ${Number(tip.overroundPct || tip.bookieMarginPct || 105).toFixed(1)}%</span>
+          </div>
+        </article>
+      `;
+    }).join("");
+
+    return `
+      <div class="hero-banner">
+        <div class="flex items-center justify-between gap-2 flex-wrap">
+          <div class="flex items-center gap-2 flex-wrap">
+            <span class="sure-pill-tag" style="background:#059669;color:#fff;font-weight:800;">⚡ BET NOW CLEAN VALUE · ONLY VERIFIED +EV TIPS</span>
+            <span class="sure-pill-tag">${cleanPicks.length} CLEAN VALUE TIPS</span>
+            <span class="sure-pill-tag">${activeLeaguesCount} FOOTBALL.COM LEAGUES</span>
+            ${blockedCount > 0 ? `<span class="sure-pill-tag" style="background:rgba(220,38,38,0.16);color:#fecaca;">🛡️ ${blockedCount} Blocked by Clean Value Shield</span>` : ""}
+            ${earlyPromoted > 0 ? `<span class="sure-pill-tag" style="background:rgba(59,130,246,0.25);color:#bfdbfe;">⏭️ ${earlyPromoted} Early Next-Day Promoted</span>` : ""}
+          </div>
+          <span class="sure-pill-tag font-mono text-xs" style="background:rgba(16,185,129,0.16);color:#7CE8C4;">🟢 100% CLEAN VALUE ONLY · BRIER ${brierStr} · 🔒 ${probationCount} PROBATION</span>
+        </div>
+        <h1 class="mt-2">⚡ Bet Now Clean Value (${escapeHtml(todayIso)})</h1>
+        <p>Every tip across the entire system is gated strictly by the <strong>APEX 21-Engine Unified Clean Value Shield</strong> (exact Football.com live DC odd &ge; 1.06, Shin De-Vig + 8&times;8 Dixon-Coles, +EV &gt; 0%, Prob &ge; 74%/86%, zero derbies/bogeys/slumps, margin &le; 108.5%, and 8-Gate Probation Lock).</p>
+      </div>
+
+      ${smartCashList.length > 0 ? `
+        <section class="panel-section mb-4" style="border:2px solid rgba(245,158,11,0.55);background:rgba(245,158,11,0.08);">
+          <div class="panel-header" style="padding:10px 16px;">
+            <strong style="color:#d97706;">💸 SMART CASH · 4/4 SYNDICATE STEAM (${smartCashList.length})</strong>
+            <span class="font-mono text-xs" style="color:#d97706;">Verified Clean Value + Steam Velocity + Lock-Jump</span>
+          </div>
+          <div class="p-3 grid gap-2" style="grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));">
+            ${smartCashList.map(({ m, tip }) => `
+              <div class="panel p-2.5" data-match-id="${m.id}" style="border-left:4px solid #f59e0b;cursor:pointer;">
+                <div class="font-bold text-sm">${escapeHtml(m.homeTeamName)} vs ${escapeHtml(m.awayTeamName)}</div>
+                <div class="text-xs font-mono mt-0.5" style="color:#d97706;">${escapeHtml(tip.shortLabel)} · Drop ${tip.smartCash.dEffPct}% · Kelly ${tip.autoStakePct}%</div>
+              </div>
+            `).join("")}
+          </div>
+        </section>
+      ` : ""}
+
+      ${cleanPicks.length === 0
+        ? `<div class="empty-state">
+            <h3>🛡️ No Clean Value Tips Pass All 5 Pillars Right Now</h3>
+            <p class="text-sm text-muted">Evaluated ${evaluated.length} active fixtures across ${activeLeaguesCount} Football.com leagues — all ${blockedCount} were blocked by the Clean Value Shield (negative EV, probability below 74%/86% floor, derby/rest fatigue, or 8-Gate Probation Lock). Zero weak tips will ever be forced.</p>
+          </div>`
+        : `<div class="grid gap-3" style="grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));">${cardsHtml}</div>`
+      }
+
+      ${slips.length > 0 ? `
+        <section class="panel-section mt-4" style="border:1.5px solid rgba(16,185,129,0.4);">
+          <div class="panel-header" style="padding:10px 16px;">
+            <strong style="color:#059669;">🧾 APEX LEGS SLIPS (STRICTLY TODAY ONLY · CLEAN VALUE ONLY)</strong>
+            <span class="font-mono text-xs text-muted">2-Leg Cap 2.5% · 3-Leg Cap 2.0% · 4-Leg Cap 1.25%</span>
+          </div>
+          <div class="p-3 grid gap-2.5" style="grid-template-columns: repeat(auto-fit, minmax(270px, 1fr));">
+            ${slips.map((sl) => `
+              <div class="panel p-3" style="border:1px solid rgba(16,185,129,0.35);">
+                <div class="flex items-center justify-between gap-1">
+                  <span class="sure-pill-tag" style="background:#0f766e;color:#fff;font-size:10.5px;font-weight:800;">${escapeHtml(sl.tag)} (${sl.legsCount} LEGS)</span>
+                  <span class="font-mono text-xs font-extrabold" style="color:#059669;">@${sl.combinedOdds.toFixed(2)} · Kelly ${sl.stakePct}%</span>
+                </div>
+                <div class="text-xs font-mono text-muted mt-1">Comb Prob: ${sl.combinedProbPct}% · EV: ${sl.combinedEvPct >= 0 ? "+" : ""}${sl.combinedEvPct}% · Cap ${sl.capPct}%</div>
+                <div class="mt-2 space-y-1">
+                  ${sl.legs.map((l) => `<div class="text-xs truncate">• <strong>${escapeHtml(l.home)} vs ${escapeHtml(l.away)}</strong> — <span style="color:var(--brand);font-weight:700;">${escapeHtml(l.tip)}</span></div>`).join("")}
+                </div>
+              </div>
+            `).join("")}
+          </div>
+        </section>
+      ` : ""}
+    `;
+  }
+
   function renderWinningLeagueView() {
     const todayIso = getTodayIso();
     const rawPool = deduplicateMatches([
@@ -9149,14 +9317,18 @@
       pool.push(m);
     }
 
-    const withTips = pool.map((m) => {
+    const evaluatedTips = pool.map((m) => {
       const tip = m.optaTip || (typeof RT?.computeOptaIntelTipForMatch === "function" ? RT.computeOptaIntelTipForMatch(m, footyMetricsData) : null);
       return { m, tip };
-    }).sort((a, b) =>
-      (a.tip?.isShieldedSkip ? 1 : 0) - (b.tip?.isShieldedSkip ? 1 : 0) ||
-      (b.tip?.isDailyWinningLock ? 1 : 0) - (a.tip?.isDailyWinningLock ? 1 : 0) ||
-      Number(b.tip?.evPct ?? -999) - Number(a.tip?.evPct ?? -999)
-    );
+    });
+    const withTips = evaluatedTips
+      .filter(({ tip }) => Boolean(tip && tip.isCleanValue && !tip.isShieldedSkip))
+      .sort((a, b) =>
+        (b.tip?.isDailyWinningLock ? 1 : 0) - (a.tip?.isDailyWinningLock ? 1 : 0) ||
+        (b.tip?.votesForPick || 0) - (a.tip?.votesForPick || 0) ||
+        Number(b.tip?.evPct ?? -999) - Number(a.tip?.evPct ?? -999)
+      );
+    const blockedCount = evaluatedTips.length - withTips.length;
 
     const tipsHtml = withTips.map(({ m, tip }) => {
       if (!tip) return "";
@@ -9168,13 +9340,12 @@
       const isLive = isMatchTrulyLive(m);
       const highEv = Number(tip.evPct || 0) >= 5;
       const isLock = Boolean(tip.isDailyWinningLock);
-      const isSkipped = Boolean(tip.isShieldedSkip);
-      const borderColor = isLock ? "#059669" : isSkipped ? "#dc2626" : "#2563eb";
+      const borderColor = isLock ? "#059669" : "#2563eb";
       return `
-        <div class="panel p-3 tip-card ${highEv && !isSkipped ? "win-card" : ""}" data-match-id="${m.id}" style="border-left:4px solid ${borderColor};margin-bottom:10px;cursor:pointer;${isSkipped ? "opacity:0.78;" : ""}">
+        <div class="panel p-3 tip-card ${highEv ? "win-card" : ""}" data-match-id="${m.id}" style="border-left:4px solid ${borderColor};margin-bottom:10px;cursor:pointer;">
           <div class="flex items-center justify-between gap-2 flex-wrap mb-1.5">
-            <span class="sure-pill-tag" style="background:${borderColor};color:#fff;font-weight:800;font-size:11px;">${escapeHtml(tip.autoGradeLabel || (isLock ? "🔒 DAILY WINNING LOCK" : "✅ VERIFIED VALUE PICK"))}</span>
-            <span class="font-mono text-xs font-bold" style="color:${isSkipped ? "#dc2626" : "#059669"};">${isSkipped ? "Auto-Stake: 0.0u (Blocked)" : `Auto-Kelly Stake: ${Number(tip.autoStakeUnits || 1).toFixed(1)}u (${tip.autoStakePct || 2}%)`}</span>
+            <span class="sure-pill-tag" style="background:${borderColor};color:#fff;font-weight:800;font-size:11px;">${escapeHtml(tip.autoGradeLabel || (isLock ? "🔒 APEX DAILY LOCK" : "✅ APEX CLEAN VALUE"))}</span>
+            <span class="font-mono text-xs font-bold" style="color:#059669;">Auto-Kelly Stake: ${Number(tip.autoStakeUnits || 1).toFixed(1)}u (${tip.autoStakePct || 0}%)</span>
           </div>
           <div class="flex items-center justify-between gap-2 flex-wrap">
             <div class="flex items-center gap-2 min-w-0">
@@ -9184,10 +9355,10 @@
               <b>${escapeHtml(aName)}</b>
               ${crestImg(aLogo, aName, "#3B82F6", 20)}
             </div>
-            <span class="text-xs text-muted">${escapeHtml(lg.name || m.leagueName || "Football")} • ${isLive ? `🔴 LIVE ${escapeHtml(m.liveClock || m.displayTime || "")}` : escapeHtml(m.kickoffTime || m.displayTime || "Today")}</span>
+            <span class="text-xs text-muted">${escapeHtml(lg.name || m.leagueName || "Football")} • ${isLive ? `🔴 LIVE ${escapeHtml(m.liveClock || m.displayTime || "")}` : escapeHtml(m.earlyNextDayLabel || m.kickoffTime || m.displayTime || "Today")}</span>
           </div>
-          <div style="font-size:15px;font-weight:700;margin-top:6px;color:${isSkipped ? "var(--muted)" : "var(--brand)"};">${escapeHtml(tip.fairOddsTip || `${tip.tipLabel} @ ${tip.bookieOdd || tip.odd}`)}</div>
-          <div class="text-xs mt-1">${escapeHtml(tip.consensusStatus || "")} • Conf ${tip.confidencePct || 0}% • EV ${tip.evPct >= 0 ? "+" : ""}${tip.evPct || 0}% • ${tip.votesForPick || 0}/5 Engines${isSkipped && tip.shieldReason ? ` • <strong style="color:#dc2626;">${escapeHtml(tip.shieldReason)}</strong>` : ""}</div>
+          <div style="font-size:15px;font-weight:700;margin-top:6px;color:var(--brand);">${escapeHtml(tip.fairOddsTip || `${tip.tipLabel} @ ${tip.bookieOdd || tip.odd}`)}</div>
+          <div class="text-xs mt-1">${escapeHtml(tip.consensusStatus || "")} • Conf ${tip.confidencePct || 0}% • EV ${tip.evPct >= 0 ? "+" : ""}${tip.evPct || 0}%</div>
         </div>
       `;
     }).join("");
@@ -9195,17 +9366,15 @@
     return `
       <div class="hero-banner">
         <div class="flex items-center gap-2 flex-wrap">
-          <span class="sure-pill-tag" style="background:#059669;color:#fff;">🏆 WINNING LEAGUE · 10 ALLOWED LEAGUES</span>
-          <span class="sure-pill-tag">${pool.length} UNIQUE MATCHES TODAY</span>
+          <span class="sure-pill-tag" style="background:#059669;color:#fff;">🏆 WINNING LEAGUES · CLEAN VALUE ONLY</span>
+          <span class="sure-pill-tag">${withTips.length} CLEAN VALUE TIPS TODAY</span>
+          ${blockedCount > 0 ? `<span class="sure-pill-tag" style="background:rgba(220,38,38,0.16);color:#fecaca;">🛡️ ${blockedCount} Non-Clean-Value Blocked</span>` : ""}
         </div>
-        <h1 class="mt-2">Winning League (${escapeHtml(getTodayIso())})</h1>
-        <p>Matches from your 10 allowed competitions across Europe (UEFA), Asia (AFC), South America (CONMEBOL), and Africa (CAF).</p>
-        <div class="flex items-center gap-1.5 flex-wrap mt-2">
-          ${RUNIN_QUICK_LEAGUES.map((ql) => `<span class="sure-pill-tag" style="font-size:11px;background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.16);">${ql.flag} ${escapeHtml(ql.label)} · ${escapeHtml(ql.region)} · ${escapeHtml(ql.level)}</span>`).join("")}
-        </div>
+        <h1 class="mt-2">Winning Leagues · Clean Value Tips (${escapeHtml(getTodayIso())})</h1>
+        <p>Filtered exclusively to tips passing the <strong>APEX 21-Engine Unified Clean Value Shield</strong> across all Football.com leagues.</p>
       </div>
-      ${pool.length === 0
-        ? `<div class="empty-state"><h3>No matches scheduled today in these Winning Leagues</h3><p class="text-sm">Check back when fixtures from your 10 allowed leagues are on today's slate.</p></div>`
+      ${withTips.length === 0
+        ? `<div class="empty-state"><h3>🛡️ No Clean Value Tips Available Today (${blockedCount} Matches Shielded)</h3><p class="text-sm">Zero weak or negative-EV tips will be shown. Open <a href="/clean-value" data-route="/clean-value" style="color:var(--brand);font-weight:700;">⚡ Bet Now Clean Value</a> to track live 21-Engine evaluations.</p></div>`
         : tipsHtml
       }
     `;
@@ -9316,6 +9485,8 @@
 
   if (r === "/" || r === "" || r === "/upcoming" || r === "/upcoming-games" || r === "/strong-teams" || r === "/strong-teams-today" || r === "/power-picks" || r === "/community" || r === "/ou-props" || r === "/stat-props" || r === "/worst-teams" || r === "/worst-teams-today" || r === "/goals" || r === "/shots" || r === "/throwins" || r === "/tips" || r === "/best-tips" || r === "/safe-tips" || r === "/opta-intel" || r === "/opta" || r === "/footymetrics" || r.startsWith("/archives")) {
         main.innerHTML = renderHomeView();
+      } else if (r === "/clean-value") {
+        main.innerHTML = renderCleanValueView();
       } else if (r === "/handicap" || r === "/handicap-tips" || r === "/value-bets") {
         main.innerHTML = renderHandicapValueBetsView();
       } else if (r === "/sure-odds" || r === "/game-points") {

@@ -466,7 +466,8 @@ function collectPendingTipsFromActiveFeeds(bmData, fmData) {
     });
   }
 
-  // 1. Bookmaker Mismatch & Trap Shield (Mistake-Free Shield: strict 1X / X2 <= 1.72, O1.5 Denmark-only)
+  // Strictly Clean-Value-Only system policy: do not log non-Clean-Value legacy feeds
+  return candidates;
   const bmPools = [
     ...(bmData?.todayMismatchGames || []),
     ...(bmData?.strongHomeMismatch || []),

@@ -7,16 +7,17 @@ const handleBookmakersProxy = require("./bookmakers");
 const handleOnefootballProxy = require("./onefootball");
 const handleFootyMetricsProxy = require("./footymetrics");
 const { matchWinningLeague } = require("../data/winningLeagues");
+const APEX_ENGINE = require("../data/apexEngine");
 
 const HISTORY_START_ISO = "2026-12-02"; // Start Day-by-Day Win / Loss History from Today onward
 const ESPN_SYSTEM_LEAGUE_CODES = ["afc.cup", "arg.1", "gha.1", "caf.nations", "caf.confed", "rsa.1", "den.2"];
 
 function isAllowedSystemLeagueForHistory(leagueName = "", countryName = "") {
   const full = `${countryName} ${leagueName}`.toLowerCase();
-  if (/(second division|higher league|knockout cup|women|\bu1[7-9]\b|\bu2[0-3]\b|reserve|friendly)/i.test(full)) {
+  if (APEX_ENGINE.isHardExcludedEvent(full) || /(knockout cup|women|\bu1[7-9]\b|\bu2[0-3]\b|reserve|friendly)/i.test(full)) {
     return false;
   }
-  return Boolean(matchWinningLeague(leagueName, countryName));
+  return Boolean(String(leagueName || "").trim());
 }
 
 function getDateRangeFromSunday(endIso) {
@@ -434,6 +435,37 @@ function collectPendingTipsFromActiveFeeds(bmData, fmData) {
   const candidates = [];
   const nowIso = new Date().toISOString();
 
+  // 0. APEX 21-Engine Clean Value Picks (All Football.com Leagues — Today Only)
+  for (const g of bmData?.allGames || []) {
+    if (!g.homeTeamName || !g.awayTeamName || !g.apex?.isCleanValue || g.isEarlyNextDay) continue;
+    const ap = g.apex;
+    const odd = Number(ap.bookieOdd || 0);
+    if (!Number.isFinite(odd) || odd < 1.06 || odd > 2.10) continue;
+    candidates.push({
+      id: `apex::${makeMatchKey(g.homeTeamName, g.awayTeamName, g.isoDate)}`,
+      category: "APEX_CLEAN_VALUE",
+      categoryLabel: ap.isDailyWinningLock ? "APEX Daily Lock" : "APEX Clean Value",
+      autoGrade: ap.autoGrade,
+      home: g.homeTeamName,
+      away: g.awayTeamName,
+      homeLogo: g.homeLogo || "",
+      awayLogo: g.awayLogo || "",
+      league: g.league || "Football",
+      country: g.country || "",
+      isoDate: g.isoDate || nowIso.slice(0, 10),
+      timestamp: Number(g.estimateStartTime) || Date.now(),
+      market: ap.tipLabel,
+      odds: odd,
+      modelProb: ap.modelProb,
+      evPct: ap.evPct,
+      side: ap.side || null,
+      reason: `APEX ${ap.audit?.passCount || 0}/21 PASS · Shin Fair ${Number(ap.fairOdd || odd).toFixed(2)} · +${ap.evPct}% EV · Kelly ${ap.kellyStakePct}%`,
+      fbGameId: g.footballCom?.gameId || g.footballComGameId || null,
+      sbGameId: g.sportybet?.gameId || g.sportybetGameId || null,
+      recordedAt: nowIso
+    });
+  }
+
   // 1. Bookmaker Mismatch & Trap Shield (Mistake-Free Shield: strict 1X / X2 <= 1.72, O1.5 Denmark-only)
   const bmPools = [
     ...(bmData?.todayMismatchGames || []),
@@ -789,8 +821,8 @@ async function buildTipHistory(forceRefresh = false) {
 
     writeStore(allItems);
 
-    // Filter strictly to the 10 allowed system leagues & Day-by-Day window (Sunday 2026-11-29 -> Today)
-    const catPriority = { "FootyMetrics Opta Intel": 1, "Winning Handicap & +EV": 2, "Mismatch & Trap Shield": 3 };
+    // Filter to allowed Football.com leagues & Day-by-Day window (2026-12-02 -> Today)
+    const catPriority = { "APEX Daily Lock": 1, "APEX Clean Value": 2, "FootyMetrics Opta Intel": 3, "Winning Handicap & +EV": 4, "Mismatch & Trap Shield": 5 };
     const windowCandidates = settledOrTracked
       .filter((x) => {
         if (!isAllowedSystemLeagueForHistory(x.league, x.country)) return false;
@@ -801,7 +833,7 @@ async function buildTipHistory(forceRefresh = false) {
         if ((mLow.includes("over 1.5") || mLow.includes("o1.5")) && !isDenmarkFirstDivLeague(x.league, x.country)) return false;
         if (!isCoreFocusMarket(x.market)) return false;
         const odd = Number(x.odds);
-        if (!Number.isFinite(odd) || odd <= 1.05 || odd > 1.75) return false;
+        if (!Number.isFinite(odd) || odd < 1.06 || odd > 2.10) return false;
         return true;
       })
       .map((x) => {
@@ -904,6 +936,19 @@ async function buildTipHistory(forceRefresh = false) {
     const netProfitUnits = Math.round(settledOnly.reduce((acc, x) => acc + (Number(x.profitUnits) || 0), 0) * 100) / 100;
     const clvAll = dedupedHistory.map((x) => Number(x.clvPct)).filter((v) => Number.isFinite(v));
     const avgClvPct = clvAll.length ? Math.round((clvAll.reduce((s, v) => s + v, 0) / clvAll.length) * 10) / 10 : 0;
+    const avgBrierScore = APEX_ENGINE.calcBrierScore(settledOnly);
+
+    const probationClubsSet = new Set();
+    for (const x of dedupedHistory) {
+      if (x.result === "LOST") {
+        if (x.side === "AWAY" && x.away) probationClubsSet.add(x.away);
+        else if (x.side === "HOME" && x.home) probationClubsSet.add(x.home);
+        else {
+          if (x.home) probationClubsSet.add(x.home);
+          if (x.away) probationClubsSet.add(x.away);
+        }
+      }
+    }
 
     const byDate = days.map((d) => ({
       date: d.date,
@@ -956,9 +1001,12 @@ async function buildTipHistory(forceRefresh = false) {
         winRatePct,
         netProfitUnits,
         avgClvPct,
+        avgBrierScore,
+        probationCount: probationClubsSet.size,
         byDate,
         todayIso
       },
+      probationClubs: Array.from(probationClubsSet),
       days,
       categoryStats: Object.values(byCategory),
       items: dedupedHistory

@@ -2,6 +2,8 @@
   function isAllowedFourLeagues(mOrGame) {
     if (!mOrGame) return false;
     const text = [
+      mOrGame.homeTeamName,
+      mOrGame.awayTeamName,
       mOrGame.leagueName,
       typeof mOrGame.league === "string" ? mOrGame.league : mOrGame.league?.name,
       mOrGame.league?.country,
@@ -18,42 +20,11 @@
       .filter(Boolean)
       .join(" ")
       .toLowerCase();
-    return (
-      text.includes("den.2") ||
-      ((text.includes("denmark") || text.includes("danish")) && (text.includes("first division") || text.includes("1st division") || text.includes("1. division") || text.includes("nordicbet"))) ||
-      text.includes("irn.1") ||
-      text.includes("persian gulf pro league") ||
-      (text.includes("iran") && (text.includes("persian gulf") || text.includes("pro league"))) ||
-      text.includes("afc.cup") ||
-      text.includes("afc champions league two") ||
-      text.includes("afc champions league 2") ||
-      text.includes("afc cup") ||
-      text.includes("arg.1") ||
-      text.includes("primera lpf") ||
-      text.includes("liga profesional de f") ||
-      text.includes("argentine liga") ||
-      (text.includes("argentina") && (text.includes("liga profesional") || text.includes("primera division") || text.includes("primera división") || text.includes("torneo apertura") || text.includes("torneo clausura"))) ||
-      text.includes("gha.1") ||
-      ((text.includes("ghana") || text.includes("ghanaian")) && text.includes("premier league")) ||
-      text.includes("caf.nations") ||
-      text.includes("africa cup of nations") ||
-      text.includes("african cup of nations") ||
-      /\bafcon\b/.test(text) ||
-      text.includes("caf.confed") ||
-      text.includes("caf confederation") ||
-      (text.includes("caf") && text.includes("confederation cup")) ||
-      text.includes("mar.1") ||
-      text.includes("morocco") ||
-      text.includes("moroccan") ||
-      text.includes("botola") ||
-      text.includes("rsa.1") ||
-      text.includes("south africa") ||
-      text.includes("south african") ||
-      text.includes("betway premiership") ||
-      text.includes("eth.1") ||
-      text.includes("ethiopia") ||
-      text.includes("ethiopian")
-    );
+    // Hard exclusions per APEX blueprint: strip SRL, simulated, e-soccer, e-football, cyber, virtual, DFB-Pokal, NCAA, Women
+    if (/\bsrl\b|simulated|esoccer|e-soccer|e-football|cyber|virtual|\bdfb[\s-]*pokal\b|\bncaa\b|\bnacca\b|\bwomen('s)?\b|\(w\)\b|\b-w\b|\bladies\b|\bfemenil\b|\bfeminina\b|\bfeminino\b|\bfemminile\b|\bfrauen\b|\bwsl\b|\bnwsl\b/i.test(text)) {
+      return false;
+    }
+    return true;
   }
 
   const LEAGUES = (window.MAMON_LEAGUES || []).filter(isAllowedFourLeagues);
@@ -549,6 +520,9 @@
       const res = await resp.json();
       if (res && res.ok) {
         tipHistoryData = res;
+        if (typeof window !== "undefined") {
+          window.__apexProbationClubs = Array.isArray(res.probationClubs) ? res.probationClubs : [];
+        }
         detectAndNotifyHistorySettlements();
       }
       return tipHistoryData;
@@ -1162,6 +1136,7 @@
       const liveKickoffs = [];
       const scoreUpdates = [];
       const oddsUpdates = [];
+      const smartCashTriggers = [];
 
       for (const m of activePool) {
         const hName = m.homeTeamName || TEAMS[m.home]?.name || "";
@@ -1174,6 +1149,7 @@
         const aScore = Number.isFinite(Number(m.awayScore)) ? Number(m.awayScore) : null;
         const tip = RT?.computeOptaIntelTipForMatch ? RT.computeOptaIntelTipForMatch(m, footyMetricsData) : null;
         const curOdd = Number(tip?.bookieOdd || tip?.odd || m.bestOdds?.dc1X || m.odds?.home || 0);
+        const isSmartCash = Boolean(tip?.smartCash?.triggered);
 
         const prev = knownMatchSnapshots.get(pKey);
         const nextSnap = {
@@ -1188,6 +1164,8 @@
           tipLabel: tip?.tipLabel || "",
           autoGrade: tip?.autoGrade || "",
           isLock: Boolean(tip?.isDailyWinningLock),
+          isSmartCash,
+          dropEffPct: tip?.smartCash?.dEffPct || 0,
           odd: curOdd
         };
 
@@ -1195,9 +1173,13 @@
           knownMatchSnapshots.set(pKey, nextSnap);
           if (notifState.baselineReady) {
             newDrops.push(nextSnap);
+            if (isSmartCash) smartCashTriggers.push(nextSnap);
           }
         } else {
           if (notifState.baselineReady) {
+            if (!prev.isSmartCash && nextSnap.isSmartCash) {
+              smartCashTriggers.push(nextSnap);
+            }
             if (!prev.isLive && nextSnap.isLive) {
               liveKickoffs.push(nextSnap);
             }
@@ -1256,6 +1238,18 @@
           });
         }
         return;
+      }
+
+      // 0. Smart Cash 4/4 Syndicate Steam Alerts
+      for (const sc of smartCashTriggers.slice(0, 3)) {
+        dispatchSystemNotification({
+          type: "odds_update",
+          title: `💸 SMART CASH 4/4 STEAM · ${sc.league}`,
+          body: `${sc.home} vs ${sc.away} · ${sc.tipLabel} @ ${sc.odd.toFixed(2)} (Drop ${sc.dropEffPct}%)`,
+          matchId: sc.id,
+          route: "/dropping-odds",
+          dedupeKey: `smartcash::${makeNotifPairKey(sc.home, sc.away)}::${sc.odd.toFixed(2)}`
+        });
       }
 
       // 1. New Matches Dropped!
@@ -3780,12 +3774,13 @@
     const upsertMatch = (m) => {
       if (!m || m.status === "FT" || m.isCompleted || m.isAbandoned) return;
       if (isNcaaOrWomenMatch(m)) return;
-      // Strict Today-Only Guard: never leak future-day matches (e.g. tomorrow or Dec 4) into Today's tips/scanners
+      if (window.APEX_ENGINE?.isHardExcludedEvent(`${m.homeTeamName || ""} ${m.awayTeamName || ""} ${m.leagueName || m.league || ""} ${m.country || ""}`)) return;
+      // Strict Today-Only Guard + Early Next-Day Auto-Promotion (never leak unpromoted future days)
       const mIsLive = m.status === "LIVE" || m.isLive === true;
       const rawTs = Number(m.timestamp || m.estimateStartTime || 0);
       const tsMs = rawTs > 0 && rawTs < 1e12 ? rawTs * 1000 : rawTs;
       const mDate = String(m.date || m.isoDate || (tsMs ? new Date(tsMs).toISOString().slice(0, 10) : "")).slice(0, 10);
-      if (!mIsLive && mDate && mDate !== todayIso) return;
+      if (!mIsLive && !m.isEarlyNextDay && mDate && mDate !== todayIso) return;
       const hName = m.homeTeamName || TEAMS[m.home]?.name || "";
       const aName = m.awayTeamName || TEAMS[m.away]?.name || "";
       if (!hName || !aName) return;
@@ -3811,6 +3806,12 @@
         if (!ex.bestOdds && m.bestOdds) ex.bestOdds = m.bestOdds;
         if (!ex.odds && m.odds) ex.odds = m.odds;
         if (!ex.fmIntel && m.fmIntel) ex.fmIntel = m.fmIntel;
+        if (m.apex && !ex.apex) ex.apex = m.apex;
+        if (m.isFootballComExact) ex.isFootballComExact = true;
+        if (m.isEarlyNextDay) {
+          ex.isEarlyNextDay = true;
+          ex.earlyNextDayLabel = m.earlyNextDayLabel;
+        }
         enrichWithLiveStandingsAndDrops(ex);
         return;
       }
@@ -3858,6 +3859,10 @@
         droppingOdds: g.lineMovement?.bestDrop ? { provider: g.lineMovement.provider || "SportyBet & Football.com", bestDrop: g.lineMovement.bestDrop } : null,
         footballCom: g.footballCom,
         sportybet: g.sportybet,
+        isFootballComExact: Boolean(g.isFootballComExact),
+        isEarlyNextDay: Boolean(g.isEarlyNextDay),
+        earlyNextDayLabel: g.earlyNextDayLabel || "",
+        apex: g.apex || null,
         timestamp: g.estimateStartTime,
         estimateStartTime: g.estimateStartTime
       });
@@ -6454,7 +6459,7 @@
 
   function renderHomeAutoWinningLocksCard() {
     const activePool = getUnifiedSystemActiveGames();
-    if (!RT?.computeOptaIntelTipForMatch || activePool.length === 0) return "";
+    if (!RT?.computeOptaIntelTipForMatch) return "";
 
     const evaluated = activePool
       .map((m) => ({ m, tip: RT.computeOptaIntelTipForMatch(m, footyMetricsData) }))
@@ -6468,41 +6473,92 @@
         (b.tip.evPct - a.tip.evPct)
       );
     const blockedCount = evaluated.length - qualified.length;
+    const activeLeaguesCount = bookmakerScan?.activeLeagueCount || new Set(activePool.map((x) => x.leagueName || x.league).filter(Boolean)).size;
+    const smartCashList = evaluated.filter((x) => x.tip.smartCash?.triggered);
+    const slipsData = window.APEX_ENGINE?.buildApexLegsSlips
+      ? window.APEX_ENGINE.buildApexLegsSlips(evaluated.map((x) => ({ match: x.m, apex: x.tip.apex || x.tip })))
+      : (bookmakerScan?.legsSlips || { slips: [] });
+    const slips = slipsData?.slips || [];
+    const brierStr = Number.isFinite(Number(tipHistoryData?.summary?.avgBrierScore))
+      ? Number(tipHistoryData.summary.avgBrierScore).toFixed(4)
+      : "Tracking";
+    const probationCount = Number(tipHistoryData?.summary?.probationCount || 0);
+    const earlyPromoted = Number(bookmakerScan?.earlyNextDayPromoted || 0);
 
     return `
       <section class="panel-section" id="homeAutoWinningLocksCard" style="border:2px solid rgba(16,185,129,0.50);background:linear-gradient(145deg, var(--card) 0%, rgba(16,185,129,0.06) 100%);margin-bottom:16px;">
         <div class="panel-header" style="border-bottom:1px solid rgba(16,185,129,0.25);padding:12px 16px;">
           <div class="flex items-center gap-2 flex-wrap">
-            <span class="sure-pill-tag" style="background:#059669;color:#fff;font-weight:800;">🔒 AUTONOMOUS DAILY WINNING LOCKS</span>
-            <span class="sure-pill-tag" style="background:rgba(16,185,129,0.14);color:#059669;font-weight:800;">${qualified.length} QUALIFIED PICKS</span>
-            ${blockedCount > 0 ? `<span class="sure-pill-tag" style="background:rgba(220,38,38,0.12);color:#dc2626;font-weight:700;">🛡️ ${blockedCount} Mistake/Trap Games Auto-Blocked</span>` : ""}
+            <span class="sure-pill-tag" style="background:#059669;color:#fff;font-weight:800;">⚡ APEX 21-ENGINE CLEAN VALUE</span>
+            <span class="sure-pill-tag" style="background:rgba(16,185,129,0.14);color:#059669;font-weight:800;">${qualified.length} CLEAN VALUE PICKS · ${activeLeaguesCount} FOOTBALL.COM LEAGUES</span>
+            ${blockedCount > 0 ? `<span class="sure-pill-tag" style="background:rgba(220,38,38,0.12);color:#dc2626;font-weight:700;">🛡️ ${blockedCount} Shielded/Blocked</span>` : ""}
+            ${earlyPromoted > 0 ? `<span class="sure-pill-tag" style="background:rgba(37,99,235,0.14);color:#2563eb;font-weight:800;">⏭️ ${earlyPromoted} EARLY NEXT-DAY PROMOTED</span>` : ""}
+            ${probationCount > 0 ? `<span class="sure-pill-tag" style="background:rgba(245,158,11,0.14);color:#d97706;font-weight:700;">🔒 ${probationCount} Probation Club${probationCount > 1 ? "s" : ""}</span>` : ""}
           </div>
-          <span class="text-xs font-mono font-bold" style="color:#059669;">🟢 100% AUTO · ZERO MANUAL INPUT</span>
+          <span class="text-xs font-mono font-bold" style="color:#059669;">Brier: ${brierStr} · 8×8 Dixon-Coles + Shin De-Vig</span>
         </div>
+
         <div class="p-3">
+          ${smartCashList.length > 0 ? `
+            <div class="p-3 mb-3 rounded-lg" style="background:rgba(245,158,11,0.12);border:1.5px solid rgba(245,158,11,0.45);">
+              <div class="font-extrabold text-xs mb-2" style="color:#d97706;">💸 SMART CASH · 4/4 SYNDICATE STEAM ALERTS (${smartCashList.length})</div>
+              <div class="grid gap-2" style="grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));">
+                ${smartCashList.map(({ m, tip }) => `
+                  <div class="panel p-2.5" data-match-id="${m.id}" style="border-left:4px solid #f59e0b;cursor:pointer;">
+                    <div class="font-bold text-xs">${escapeHtml(m.homeTeamName)} vs ${escapeHtml(m.awayTeamName)}</div>
+                    <div class="text-xs font-mono mt-0.5" style="color:#d97706;">${escapeHtml(tip.shortLabel)} · Drop ${tip.smartCash.dEffPct}% · Kelly ${tip.autoStakePct}%</div>
+                  </div>
+                `).join("")}
+              </div>
+            </div>
+          ` : ""}
+
           ${qualified.length === 0
-            ? `<div class="text-xs text-muted p-2">🛡️ Mistake-Free Shield Active: Evaluating live 5-engine alignment across all 10 system leagues — zero risky coin-flips or negative-EV picks forced.</div>`
-            : `<div class="grid gap-2.5" style="grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));">
-                ${qualified.slice(0, 6).map(({ m, tip }) => {
+            ? `<div class="text-xs text-muted p-2">🛡️ APEX Unified Clean Value Shield Active: Scanning all Football.com leagues across 21 Engines + Shin De-Vig + 8×8 Dixon-Coles — zero negative-EV or trap picks forced.</div>`
+            : `<div class="grid gap-2.5" style="grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));">
+                ${qualified.slice(0, 9).map(({ m, tip }) => {
                   const hName = m.homeTeamName || TEAMS[m.home]?.name || "Home";
                   const aName = m.awayTeamName || TEAMS[m.away]?.name || "Away";
                   const lg = getLeagueInfo(m);
                   const isLock = tip.isDailyWinningLock;
+                  const koLabel = m.isEarlyNextDay && m.earlyNextDayLabel
+                    ? m.earlyNextDayLabel
+                    : (isMatchTrulyLive(m) ? `🔴 LIVE ${m.liveClock || m.displayTime || ""}` : (m.displayTime || "Today"));
                   return `
                     <div class="panel p-3" data-match-id="${m.id}" style="border-left:4px solid ${isLock ? "#059669" : "#2563eb"};cursor:pointer;">
                       <div class="flex items-center justify-between gap-1.5 flex-wrap">
                         <span class="sure-pill-tag" style="background:${isLock ? "#059669" : "#2563eb"};color:#fff;font-weight:800;font-size:10.5px;">${escapeHtml(tip.autoGradeLabel)}</span>
-                        <span class="font-mono text-xs font-extrabold" style="color:#059669;">Auto-Stake: ${Number(tip.autoStakeUnits || 1).toFixed(1)}u (${tip.autoStakePct}%)</span>
+                        <span class="font-mono text-xs font-extrabold" style="color:#059669;">Kelly ${Number(tip.autoStakePct || 0).toFixed(2)}% · ${Number(tip.autoStakeUnits || 1).toFixed(1)}u</span>
                       </div>
                       <div class="font-bold text-sm mt-1.5 truncate">${escapeHtml(hName)} vs ${escapeHtml(aName)}</div>
-                      <div class="text-xs text-muted truncate">${escapeHtml(lg.name || m.leagueName || "")} · ${isMatchTrulyLive(m) ? `🔴 LIVE ${escapeHtml(m.liveClock || m.displayTime || "")}` : escapeHtml(m.displayTime || "Today")}</div>
+                      <div class="text-xs text-muted truncate">${escapeHtml(lg.name || m.leagueName || "")} · ${escapeHtml(koLabel)}</div>
                       <div class="font-extrabold text-sm mt-1.5" style="color:var(--brand);">🎯 ${escapeHtml(tip.tipLabel)} @ ${Number(tip.bookieOdd || tip.odd).toFixed(2)}</div>
-                      <div class="text-xs font-mono text-text-secondary mt-1">${escapeHtml(tip.consensusStatus)} · Conf ${tip.confidencePct}% · +${tip.evPct}% EV · Fair ${Number(tip.fairOdd).toFixed(2)}</div>
+                      <div class="text-xs font-mono text-text-secondary mt-1">${escapeHtml(tip.consensusStatus)} · Prob ${tip.confidencePct}% · +${tip.evPct}% EV · Shin ${Number(tip.fairOdd).toFixed(2)}</div>
                     </div>
                   `;
                 }).join("")}
               </div>`
           }
+
+          ${slips.length > 0 ? `
+            <div class="mt-3 pt-3" style="border-top:1px solid rgba(16,185,129,0.2);">
+              <div class="font-extrabold text-xs mb-2" style="color:#059669;">🧾 APEX LEGS SLIPS (STRICTLY TODAY ONLY · CLEAN VALUE FILTERED)</div>
+              <div class="grid gap-2.5" style="grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));">
+                ${slips.map((sl) => `
+                  <div class="panel p-2.5" style="border:1px solid rgba(16,185,129,0.35);">
+                    <div class="flex items-center justify-between gap-1">
+                      <span class="sure-pill-tag" style="background:#0f766e;color:#fff;font-size:10px;font-weight:800;">${escapeHtml(sl.tag)} (${sl.legsCount} LEGS)</span>
+                      <span class="font-mono text-xs font-extrabold" style="color:#059669;">@${sl.combinedOdds.toFixed(2)} · Kelly ${sl.stakePct}%</span>
+                    </div>
+                    <div class="text-xs font-mono text-muted mt-1">Comb Prob: ${sl.combinedProbPct}% · EV: ${sl.combinedEvPct >= 0 ? "+" : ""}${sl.combinedEvPct}% · Cap ${sl.capPct}%</div>
+                    <div class="mt-1.5 space-y-1">
+                      ${sl.legs.map((l) => `<div class="text-xs truncate">• <strong>${escapeHtml(l.home)} vs ${escapeHtml(l.away)}</strong> — <span style="color:var(--brand);font-weight:700;">${escapeHtml(l.tip)}</span></div>`).join("")}
+                    </div>
+                  </div>
+                `).join("")}
+              </div>
+            </div>
+          ` : ""}
         </div>
       </section>
     `;

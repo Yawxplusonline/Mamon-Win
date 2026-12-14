@@ -8306,6 +8306,83 @@ window.MAMON_REALTIME = (() => {
         : Math.round(clamp(autoStakePct * 0.45, 1.0, 1.5) * 10) / 10;
     const expectedProfitUnits = Math.round((autoStakeUnits * (evPct / 100)) * 100) / 100;
 
+    // APEX 21-ENGINE INTEL Override & Deep Quantitative Enrichment (Shin De-Vig, 8x8 Dixon-Coles, 21-Pillar Audit, Clean Value Shield)
+    const APEX = (typeof window !== "undefined" && window.APEX_ENGINE) ? window.APEX_ENGINE : null;
+    if (APEX && typeof APEX.evaluateMatchApex === "function") {
+      const probationList = (typeof window !== "undefined" && Array.isArray(window.__apexProbationClubs)) ? window.__apexProbationClubs : [];
+      const probationSet = new Set(probationList.map((c) => APEX.normalizeClubTokens(c)));
+      const koMs = Number(match.estimateStartTime || (match.timestamp ? (Number(match.timestamp) < 1e12 ? Number(match.timestamp) * 1000 : Number(match.timestamp)) : 0));
+      const minsToKo = koMs > Date.now() ? Math.round((koMs - Date.now()) / 60000) : null;
+      const ap = match.apex && match.apex.audit ? match.apex : APEX.evaluateMatchApex({
+        ...match,
+        homeTeamName: hName,
+        awayTeamName: aName,
+        leagueName: oddsObj.leagueName || match.leagueName || match.league || "",
+        country: match.leagueCountry || match.country || "",
+        odds: { home: odd1, draw: oddX, away: odd2, dc1X: odd1x, dcX2: oddX2, over15: oddO15, over25: Number(oddsObj.over25 || 0), under25: Number(oddsObj.under25 || 0) }
+      }, { probationSet, minutesToKickoff: minsToKo });
+
+      const apStakePct = ap.kellyStakePct || 0;
+      const apStakeUnits = ap.isShieldedSkip
+        ? 0
+        : ap.isDailyWinningLock
+          ? Math.round(clamp(apStakePct * 0.9, 2.0, 3.0) * 10) / 10
+          : Math.round(clamp(apStakePct * 0.65, 1.0, 1.8) * 10) / 10;
+      const apExpProfit = Math.round((apStakeUnits * (ap.evPct / 100)) * 100) / 100;
+      const apFairText = `Shin Fair ${ap.fairOdd.toFixed(2)} vs Bookie ${ap.bookieOdd.toFixed(2)} (${ap.evPct >= 0 ? "+" : ""}${ap.evPct}% EV · Juice ${ap.overroundPct}%)`;
+      const apFairTip = `${ap.tipLabel} @ ${ap.bookieOdd.toFixed(2)} (Shin ${ap.fairOdd.toFixed(2)} · ${ap.evPct >= 0 ? "+" : ""}${ap.evPct}% EV · ${ap.audit.passCount}/21 PASS)`;
+      const apConsensus = `21-ENGINE: ${ap.audit.passCount} PASS · ${ap.audit.failCount} FAIL · ${ap.audit.neutralCount} NEUTRAL`;
+
+      return {
+        tipLabel: ap.tipLabel,
+        shortLabel: ap.shortLabel,
+        odd: ap.bookieOdd,
+        fairOdd: ap.fairOdd,
+        bookieFairOdd: ap.fairOdd,
+        bookieOdd: ap.bookieOdd,
+        evPct: ap.evPct,
+        isValuePick: ap.evPct > 0,
+        autoGrade: ap.autoGrade,
+        autoGradeLabel: ap.autoGradeLabel,
+        isDailyWinningLock: ap.isDailyWinningLock,
+        isCleanValue: ap.isCleanValue,
+        isShieldedSkip: ap.isShieldedSkip,
+        shieldReason: ap.shieldReason,
+        autoStakePct: apStakePct,
+        autoStakeUnits: apStakeUnits,
+        expectedProfitUnits: apExpProfit,
+        modelProb: ap.modelProb,
+        votesForPick: ap.audit.passCount,
+        homeVotes: ap.audit.passCount,
+        awayVotes: ap.audit.failCount,
+        consensusStatus: apConsensus,
+        droppingFavorsHome,
+        droppingFavorsAway,
+        bookieMarginPct: ap.overroundPct,
+        fairOddsText: apFairText,
+        fairOddsTip: apFairTip,
+        confidencePct: ap.confidencePct,
+        category: ap.marketCode === "O1.5" ? "GOALS" : "DOUBLE_CHANCE",
+        isDirect,
+        sourceBadge: "APEX 21-Engine Intel",
+        unifiedBadge: "Shin De-Vig + 8×8 Dixon-Coles + 21-Pillar Audit",
+        homeWin10: hWin10,
+        awayWin10: aWin10,
+        homeAdjPct: hAdjPct,
+        awayAdjPct: aAdjPct,
+        strengthContext,
+        avgO25,
+        avgBtts,
+        apex: ap,
+        engines21: ap.audit,
+        cleanValueShield: ap.shield,
+        smartCash: ap.smartCash,
+        entropyPct: ap.entropyPct,
+        overroundPct: ap.overroundPct,
+        probation: ap.probation
+      };
+    }
+
     const fairOddsText = `Fair ${fairOdd.toFixed(2)} vs Bookie ${bookieOdd.toFixed(2)} (${evPct >= 0 ? "+" : ""}${evPct}% EV)`;
     const fairOddsTip = `${tipLabel} @ ${bookieOdd.toFixed(2)} (Fair ${fairOdd.toFixed(2)} · ${evPct >= 0 ? "+" : ""}${evPct}% EV · ${votesForPick}/5 Engines)`;
 

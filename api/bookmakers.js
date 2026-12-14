@@ -1,21 +1,48 @@
 // Real-Time Bookmaker Scraper & Odds Mismatch Engine for SportyBet (sportybet.com) & Football.com (football.com)
+const fs = require("node:fs");
+const path = require("node:path");
 const onefootballApi = require("./onefootball");
 const { canonicalizeLeagueAndCountry, isGenericStageName, cleanTeamDisplayName } = require("./_leagueCatalog");
+const APEX_ENGINE = require("../data/apexEngine");
 const UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36";
 
 const teamStatsCache = new Map(); // uid -> { data, expiresAt }
 const h2hCache = new Map(); // "hUid:aUid" -> { data, expiresAt }
-const openOddsTracker = new Map(); // eventKey -> { home, draw, away, over25, recordedAt }
+const openOddsTracker = new Map(); // eventKey -> { home, draw, away, over25, openO1x, openOx2, dcTicks1X: [], dcTicksX2: [], recordedAt }
 let cachedScan = null;
 let cachedScanExpiresAt = 0;
 let scanInFlight = null;
 
-function trackLiveLineMovement(eventKey, bH, bD, bA, bO25, homeName, awayName) {
+function readProbationClubSet() {
+  try {
+    const storePath = path.join(__dirname, "..", "data", "tipHistory.json");
+    if (!fs.existsSync(storePath)) return new Set();
+    const raw = JSON.parse(fs.readFileSync(storePath, "utf8"));
+    const items = Array.isArray(raw?.items) ? raw.items : [];
+    const set = new Set();
+    for (const it of items) {
+      if (String(it.result || "").toUpperCase() === "LOST" && it.isoDate >= "2026-12-02") {
+        if (it.side === "AWAY" && it.away) set.add(APEX_ENGINE.normalizeClubTokens(it.away));
+        else if (it.side === "HOME" && it.home) set.add(APEX_ENGINE.normalizeClubTokens(it.home));
+        else {
+          if (it.home) set.add(APEX_ENGINE.normalizeClubTokens(it.home));
+          if (it.away) set.add(APEX_ENGINE.normalizeClubTokens(it.away));
+        }
+      }
+    }
+    return set;
+  } catch {
+    return new Set();
+  }
+}
+
+function trackLiveLineMovement(eventKey, bH, bD, bA, bO25, fbDc1X, fbDcX2, homeName, awayName) {
   if (!eventKey) return { hasData: false, hasDrop: false, bestDrop: null, allMoves: [] };
   if (openOddsTracker.size > 4000) {
     const oldest = openOddsTracker.keys().next().value;
     if (oldest) openOddsTracker.delete(oldest);
   }
+  const now = Date.now();
   const baseline = openOddsTracker.get(eventKey);
   if (!baseline) {
     openOddsTracker.set(eventKey, {
@@ -23,10 +50,47 @@ function trackLiveLineMovement(eventKey, bH, bD, bA, bO25, homeName, awayName) {
       draw: bD?.odd || null,
       away: bA?.odd || null,
       over25: bO25?.odd || null,
-      recordedAt: Date.now()
+      openO1x: Number.isFinite(fbDc1X) && fbDc1X > 1.01 ? fbDc1X : null,
+      openOx2: Number.isFinite(fbDcX2) && fbDcX2 > 1.01 ? fbDcX2 : null,
+      dcTicks1X: Number.isFinite(fbDc1X) && fbDc1X > 1.01 ? [{ ts: now, odd: fbDc1X }] : [],
+      dcTicksX2: Number.isFinite(fbDcX2) && fbDcX2 > 1.01 ? [{ ts: now, odd: fbDcX2 }] : [],
+      recordedAt: now
     });
-    return { hasData: false, hasDrop: false, bestDrop: null, allMoves: [] };
+    return {
+      hasData: false,
+      hasDrop: false,
+      bestDrop: null,
+      allMoves: [],
+      openO1x: fbDc1X || null,
+      openOx2: fbDcX2 || null,
+      drop20mPct: 0,
+      drop5mPct: 0
+    };
   }
+
+  // Same-bookmaker (Football.com) opening Double Chance anchor & 20m / 5m velocity tracking
+  if (!baseline.openO1x && Number.isFinite(fbDc1X) && fbDc1X > 1.01) baseline.openO1x = fbDc1X;
+  if (!baseline.openOx2 && Number.isFinite(fbDcX2) && fbDcX2 > 1.01) baseline.openOx2 = fbDcX2;
+
+  const pushTick = (arr, odd) => {
+    if (!Number.isFinite(odd) || odd <= 1.01) return;
+    arr.push({ ts: now, odd });
+    while (arr.length > 0 && now - arr[0].ts > 25 * 60000) arr.shift();
+  };
+  pushTick(baseline.dcTicks1X, fbDc1X);
+  pushTick(baseline.dcTicksX2, fbDcX2);
+
+  const calcWindowDrop = (arr, currentOdd, windowMs) => {
+    if (!Number.isFinite(currentOdd) || currentOdd <= 1.01 || !arr.length) return 0;
+    const cutoff = now - windowMs;
+    const ref = arr.find((t) => t.ts >= cutoff) || arr[0];
+    if (!ref || ref.odd <= 1.01) return 0;
+    return Math.round(((ref.odd - currentOdd) / ref.odd) * 1000) / 10;
+  };
+  const d20m1X = calcWindowDrop(baseline.dcTicks1X, fbDc1X, 20 * 60000);
+  const d20mX2 = calcWindowDrop(baseline.dcTicksX2, fbDcX2, 20 * 60000);
+  const d5m1X = calcWindowDrop(baseline.dcTicks1X, fbDc1X, 5 * 60000);
+  const d5mX2 = calcWindowDrop(baseline.dcTicksX2, fbDcX2, 5 * 60000);
 
   const candidates = [
     { code: "HOME", label: `${homeName || "Home"} Win (1)`, openOdd: baseline.home, currentOdd: bH?.odd },
@@ -47,6 +111,10 @@ function trackLiveLineMovement(eventKey, bH, bD, bA, bO25, homeName, awayName) {
     hasDrop: significantDrops.length > 0,
     provider: "SportyBet & Football.com Live",
     bestDrop: significantDrops[0] || null,
+    openO1x: baseline.openO1x || null,
+    openOx2: baseline.openOx2 || null,
+    drop20mPct: Math.max(d20m1X, d20mX2),
+    drop5mPct: Math.max(d5m1X, d5mX2),
     allMoves: allMoves.sort((a, b) => Math.abs(b.dropPct) - Math.abs(a.dropPct))
   };
 }
@@ -91,6 +159,7 @@ function parseBookieMarkets(markets = []) {
     over25: null,
     under25: null,
     over35: null,
+    o2h: null,
     bttsYes: null,
     bttsNo: null
   };
@@ -154,6 +223,17 @@ function parseBookieMarkets(markets = []) {
         else if (String(o.id) === "76" || /no/i.test(o.desc)) out.bttsNo = odd;
       }
     }
+    // 2nd Half Over/Under (Market 90, total=0.5 -> o2h)
+    else if (id === "90") {
+      const spec = String(m.specifier || "");
+      if (spec === "total=0.5" || spec === "") {
+        for (const o of outcomes) {
+          const odd = parseFloat(o.odds);
+          if (!Number.isFinite(odd) || odd <= 1) continue;
+          if (String(o.id) === "12" || /over/i.test(o.desc)) out.o2h = odd;
+        }
+      }
+    }
   }
 
   return out;
@@ -200,7 +280,7 @@ function extractEventsFromFactCenter(json, sportKey = "football", sportLabel = "
       const evCatName = ev.sport?.category?.name || tCategory || "";
       const evTourneyName = ev.sport?.category?.tournament?.name || tName || "";
       const combinedName = `${ev.homeTeamName || ""} ${ev.awayTeamName || ""} ${evCatName} ${evTourneyName}`;
-      if (/esoccer|e-soccer|virtual|simulated|cyber|srl/i.test(combinedName)) continue;
+      if (/esoccer|e-soccer|e-football|virtual|simulated|cyber|\bsrl\b|\bdfb[\s-]*pokal\b/i.test(combinedName)) continue;
       if (isExcludedTournamentOrEvent(combinedName)) continue;
       out.push({
         ...ev,
@@ -958,13 +1038,17 @@ async function runFullBookmakerScan(forceRefresh = false) {
         );
 
         const moveKey = String(fbGameId || sbGameId || g.eventId || `${g.sport}:${g.homeNorm}:${g.awayNorm}`);
-        const droppingOdds = trackLiveLineMovement(moveKey, bH, bD, bA, bO25, g.homeTeamName, g.awayTeamName);
+        const fbDc1X = Number(fb?.dc1X || 0);
+        const fbDcX2 = Number(fb?.dcX2 || 0);
+        const droppingOdds = trackLiveLineMovement(moveKey, bH, bD, bA, bO25, fbDc1X, fbDcX2, g.homeTeamName, g.awayTeamName);
         const openBaseline = openOddsTracker.get(moveKey);
         const enrichedOdds = {
           ...(g.odds || {}),
           openOdd1: openBaseline?.home || bH?.odd || null,
           openOddX: openBaseline?.draw || bD?.odd || null,
           openOdd2: openBaseline?.away || bA?.odd || null,
+          openO1x: droppingOdds.openO1x || fbDc1X || b1X.odd || null,
+          openOx2: droppingOdds.openOx2 || fbDcX2 || bX2.odd || null,
           firstSeenAt: openBaseline?.recordedAt || null,
           lineMovement: droppingOdds,
           leagueName: mergedLoc.league || g.leagueName || ""
@@ -976,6 +1060,7 @@ async function runFullBookmakerScan(forceRefresh = false) {
           country: mergedLoc.country,
           league: mergedLoc.league,
           onFootballCom: Boolean(fbGameId),
+          isFootballComExact: Boolean(fbGameId && (fb?.dc1X || fb?.dcX2 || fb?.home)),
           footballComGameId: fbGameId,
           sportybetGameId: sbGameId,
           onOneFootball: Boolean(ofMatch),
@@ -993,54 +1078,73 @@ async function runFullBookmakerScan(forceRefresh = false) {
             drawBookie: bD.bookie,
             away: bA.odd,
             awayBookie: bA.bookie,
-            dc1X: b1X.odd,
-            dcX2: bX2.odd,
-            over15: bO15.odd,
-            over25: bO25.odd,
+            dc1X: fbDc1X || b1X.odd,
+            dcX2: fbDcX2 || bX2.odd,
+            over15: fb?.over15 || bO15.odd,
+            over25: fb?.over25 || bO25.odd,
+            under25: fb?.under25 || sb?.under25 || null,
+            o2h: fb?.o2h || sb?.o2h || null,
             bttsYes: bBtts.odd
           }
         };
       });
 
       const todayUtcIso = new Date(nowMs).toISOString().slice(0, 10);
+      const tomorrowUtcIso = new Date(nowMs + 86400000).toISOString().slice(0, 10);
       const completedToday = [];
       const activeRawGames = [];
+      const tomorrowPool = [];
+
       for (const g of games) {
+        if (APEX_ENGINE.isHardExcludedEvent(`${g.homeTeamName} ${g.awayTeamName} ${g.league} ${g.country}`)) continue;
         if (g.isCompleted) {
           if (g.isoDate === todayUtcIso) completedToday.push(g);
         } else if (g.isLive || g.isoDate === todayUtcIso) {
-          // Strict Day-by-Day: keep ONLY today's matches or currently LIVE matches (zero tomorrow/future days)
-          activeRawGames.push(g);
+          activeRawGames.push({ ...g, isEarlyNextDay: false });
+        } else if (g.isoDate === tomorrowUtcIso && g.onFootballCom) {
+          tomorrowPool.push(g);
         }
       }
 
-      // Prioritize upcoming today games found on BOTH Football.com & OneFootball (before live)
+      // Early Next-Day Auto-Promotion: if <= 5 today pre-match fixtures remain, promote Tomorrow's Football.com fixtures
+      const upcomingTodayCount = activeRawGames.filter((g) => !g.isLive && Number(g.estimateStartTime || 0) > nowMs).length;
+      let earlyNextDayPromoted = 0;
+      if (upcomingTodayCount <= 5 && tomorrowPool.length > 0) {
+        tomorrowPool.sort((a, b) => a.estimateStartTime - b.estimateStartTime);
+        for (const tg of tomorrowPool.slice(0, 45)) {
+          const koDate = new Date(Number(tg.estimateStartTime) || nowMs);
+          const hh = String(koDate.getUTCHours()).padStart(2, "0");
+          const mm = String(koDate.getUTCMinutes()).padStart(2, "0");
+          activeRawGames.push({
+            ...tg,
+            isEarlyNextDay: true,
+            earlyNextDayLabel: `EARLY NEXT-DAY · ${hh}:${mm} GMT`
+          });
+          earlyNextDayPromoted++;
+        }
+      }
+
+      // Prioritize live/upcoming Football.com + OneFootball fixtures across ALL Football.com leagues
       activeRawGames.sort((a, b) => {
+        if (Boolean(a.isEarlyNextDay) !== Boolean(b.isEarlyNextDay)) return a.isEarlyNextDay ? 1 : -1;
         if (a.onFootballCom !== b.onFootballCom) return a.onFootballCom ? -1 : 1;
         if (a.onOneFootball !== b.onOneFootball) return a.onOneFootball ? -1 : 1;
         if (a.isLive !== b.isLive) return a.isLive ? 1 : -1;
-        if (a.topTeam !== b.topTeam) return a.topTeam ? -1 : 1;
         return a.estimateStartTime - b.estimateStartTime;
       });
 
-      const { matchWinningLeague } = require("../data/winningLeagues");
-      const targetGamesOnly = activeRawGames.filter((g) => Boolean(matchWinningLeague(g.league || g.leagueName || "", g.country || "")));
-      activeRawGames.length = 0;
-      activeRawGames.push(...targetGamesOnly);
-
-      // Merge live/today fixtures from FootyMetrics for any of the 10 allowed leagues missing on SportyBet/Football.com (e.g. Iran Pro League, Denmark 1st Div)
+      // Merge live/today fixtures from FootyMetrics for all real football leagues not already present on Football.com/SportyBet
       try {
         const fmApi = require("./footymetrics");
         const fmData = await fmApi.fetchFootyMetricsIntelligence?.().catch(() => null);
-        const fmList = [...(fmData?.fixtures || []), ...(fmData?.upcomingFixtures || [])];
+        const fmList = fmData?.fixtures || [];
         const stripAccentsKey = (s) => normTeamKey(String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, ""));
         const existingPairs = activeRawGames.map((g) => [stripAccentsKey(g.homeTeamName), stripAccentsKey(g.awayTeamName)]);
         const isPairDuplicate = (hk, ak) => existingPairs.some(([eh, ea]) =>
           eh && ea && (eh === hk || eh.includes(hk) || hk.includes(eh)) && (ea === ak || ea.includes(ak) || ak.includes(ea))
         );
         for (const f of fmList) {
-          const matchedLg = matchWinningLeague(f.league?.name || "", f.league?.country || "");
-          if (!matchedLg) continue;
+          if (APEX_ENGINE.isHardExcludedEvent(`${f.home?.name || ""} ${f.away?.name || ""} ${f.league?.name || ""} ${f.league?.country || ""}`)) continue;
           const hName = cleanTeamDisplayName(f.home?.name || "");
           const aName = cleanTeamDisplayName(f.away?.name || "");
           if (!hName || !aName) continue;
@@ -1060,13 +1164,14 @@ async function runFullBookmakerScan(forceRefresh = false) {
           const aWin = Number(f.away?.win10 ?? 40);
           const hPpgEst = Math.round(Math.max(0.6, Math.min(2.6, (hWin / 100) * 2.7 + 0.35)) * 100) / 100;
           const aPpgEst = Math.round(Math.max(0.6, Math.min(2.6, (aWin / 100) * 2.7 + 0.35)) * 100) / 100;
+          const fmLoc = canonicalizeLeagueAndCountry(f.league?.country || "International", f.league?.name || "Football", "football");
           activeRawGames.push({
             eventId: `fm:${f.id || pk}`,
             matchId: `fm-${f.id || pk}`,
             sport: "football",
-            country: matchedLg.country,
-            league: matchedLg.name,
-            leagueName: matchedLg.name,
+            country: fmLoc.country,
+            league: fmLoc.league,
+            leagueName: fmLoc.league,
             homeTeamName: hName,
             awayTeamName: aName,
             homeUid: "",
@@ -1193,12 +1298,25 @@ async function runFullBookmakerScan(forceRefresh = false) {
         })().catch(() => {});
       }
 
+      const probationSet = readProbationClubSet();
       const evaluated = activeRawGames
         .map((g) => {
           const hs = teamStatsCache.get(String(g.homeUid))?.data || lookupStandingsTeamStats(g.homeTeamName) || g.homeStats || null;
           const as = teamStatsCache.get(String(g.awayUid))?.data || lookupStandingsTeamStats(g.awayTeamName) || g.awayStats || null;
           const h2h = h2hCache.get(`${g.homeUid}:${g.awayUid}`)?.data || g.h2h || null;
-          return evaluateGameMismatch(g, hs, as, h2h);
+          const base = evaluateGameMismatch(g, hs, as, h2h);
+          if (!base) return null;
+          const minsToKo = base.estimateStartTime ? Math.round((base.estimateStartTime - nowMs) / 60000) : null;
+          const h2hBogeySide = h2h && h2h.total >= 2
+            ? ((h2h.awayWins >= 3 || (h2h.awayWins >= 2 && h2h.homeWins === 0)) ? "HOME"
+              : (h2h.homeWins >= 3 || (h2h.homeWins >= 2 && h2h.awayWins === 0)) ? "AWAY" : null)
+            : null;
+          base.apex = APEX_ENGINE.evaluateMatchApex(base, {
+            probationSet,
+            h2hBogeySide,
+            minutesToKickoff: minsToKo
+          });
+          return base;
         })
         .filter(Boolean);
 
@@ -1573,10 +1691,40 @@ async function runFullBookmakerScan(forceRefresh = false) {
 
       todayMismatchGames.sort((a, b) => (b.isLive ? 1 : 0) - (a.isLive ? 1 : 0) || b.mismatchScore - a.mismatchScore);
 
+      const legsSlips = APEX_ENGINE.buildApexLegsSlips(
+        balancedAllGames.map((g) => ({ match: g, apex: g.apex }))
+      );
+      const smartCashAlerts = balancedAllGames
+        .filter((g) => g.apex?.smartCash?.triggered)
+        .map((g) => ({
+          id: g.matchId || g.eventId,
+          home: g.homeTeamName,
+          away: g.awayTeamName,
+          league: g.league,
+          country: g.country,
+          market: g.apex.shortLabel,
+          odd: g.apex.bookieOdd,
+          evPct: g.apex.evPct,
+          kellyStakePct: g.apex.kellyStakePct,
+          smartCash: g.apex.smartCash
+        }));
+
+      const leagueCountsMap = new Map();
+      for (const g of balancedAllGames) {
+        const lg = g.league || "Football";
+        leagueCountsMap.set(lg, (leagueCountsMap.get(lg) || 0) + 1);
+      }
+
       const payload = {
         ok: true,
         todayIso: todayUtcIso,
         fetchedAt: new Date().toISOString(),
+        upcomingTodayCount,
+        earlyNextDayPromoted,
+        activeLeagueCount: leagueCountsMap.size,
+        cleanValueCount: balancedAllGames.filter((g) => g.apex?.isCleanValue).length,
+        legsSlips,
+        smartCashAlerts,
         sources: [
           { name: "OneFootball", url: "https://onefootball.com/en/matches", count: ofSchedule?.totalMatches || 0 },
           { name: "Football.com", url: "https://www.football.com", count: fbEvents.length },
@@ -1591,8 +1739,8 @@ async function runFullBookmakerScan(forceRefresh = false) {
         strongAwayMismatch: strongAwayMismatch.slice(0, 20),
         worstHomeMismatch: worstHomeMismatch.slice(0, 20),
         worstAwayMismatch: worstAwayMismatch.slice(0, 20),
-        allGames: balancedAllGames.filter((g) => Boolean(matchWinningLeague(g.league || g.leagueName || "", g.country || ""))),
-        completedToday: completedToday.filter((g) => Boolean(matchWinningLeague(g.league || g.leagueName || "", g.country || "")))
+        allGames: balancedAllGames,
+        completedToday
       };
 
       cachedScan = payload;
